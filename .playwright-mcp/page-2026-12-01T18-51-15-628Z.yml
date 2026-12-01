@@ -1,0 +1,40 @@
+- generic [ref=e3]:
+  - link "Ir para o conteúdo" [ref=e4] [cursor=pointer]:
+    - /url: "#main"
+  - banner [ref=e5]:
+    - link "Baixador de MP3, início" [ref=e6] [cursor=pointer]:
+      - /url: ./
+      - generic [aria-hidden] [ref=e7]: mp3
+      - generic [ref=e8]: Baixador de MP3
+    - paragraph [ref=e9]: Áudio para ouvir offline
+  - main [ref=e10]:
+    - region "Do YouTube ao MP3, faixa a faixa." [ref=e11]:
+      - generic [ref=e12]:
+        - heading "Do YouTube ao MP3, faixa a faixa." [level=1] [ref=e13]
+        - paragraph [ref=e14]: Converta um vídeo ou playlist pública do YouTube em MP3, sem instalar nada.
+      - region "Pasta de downloads" [ref=e15]:
+        - generic [ref=e16]:
+          - heading "Pasta de downloads" [level=2] [ref=e17]
+          - paragraph [ref=e18]: C:\Users\user\AppData\Local\Temp\Baixador MP3 Browser QA c3af22c6f10d4c5aa9e30cc600af96c6\Downloads\Baixador de MP3
+        - button "Escolher pasta" [ref=e19] [cursor=pointer]
+      - form "Do YouTube ao MP3, faixa a faixa." [ref=e20]:
+        - generic [ref=e21]: Link do YouTube
+        - paragraph [ref=e22]: Aceita vídeos, Shorts e playlists públicas. As faixas são processadas uma por vez.
+        - generic [ref=e23]:
+          - textbox "Link do YouTube" [ref=e24]:
+            - /placeholder: https://www.youtube.com/watch?v=…
+          - button "Baixar MP3" [ref=e25] [cursor=pointer]
+      - generic [ref=e26]:
+        - generic [ref=e27]:
+          - term [ref=e28]: Formato
+          - definition [ref=e29]: MP3 a 192 kb/s
+        - generic [ref=e30]:
+          - term [ref=e31]: Limite
+          - definition [ref=e32]: "Vídeo: até 2 horas. Playlist: 120 faixas, 10 horas no total e 6 horas de processamento."
+        - generic [ref=e33]:
+          - term [ref=e34]: Arquivo
+          - definition [ref=e35]: Salvo no computador, na pasta escolhida
+    - complementary [ref=e36]:
+      - paragraph [ref=e37]: Use somente conteúdo que você tem autorização para baixar. Este serviço não recebe cookies e não acessa conteúdo privado.
+  - contentinfo [ref=e38]:
+    - paragraph [ref=e39]: Os arquivos são salvos neste computador, na pasta escolhida.

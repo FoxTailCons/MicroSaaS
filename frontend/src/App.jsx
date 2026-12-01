@@ -159,7 +159,18 @@ export default function App() {
       </header>
 
       <main id="main">
-        <section className="workspace" aria-labelledby="page-title">
+        <section
+          className={
+            job?.kind === "playlist" && job.items?.length > 0
+              ? "workspace workspace--playlist"
+              : "workspace"
+          }
+          aria-labelledby={
+            job?.kind === "playlist" && job.items?.length > 0
+              ? "playlist-results-title"
+              : "page-title"
+          }
+        >
           <div className="workspace-copy">
             <h1 id="page-title">Do YouTube ao MP3, faixa a faixa.</h1>
             <p className="lead">
@@ -167,128 +178,129 @@ export default function App() {
             </p>
           </div>
 
-          <form
-            className="download-form"
-            aria-labelledby="page-title"
-            onSubmit={submit}
-          >
-            <label htmlFor="youtube-url">Link do YouTube</label>
-            <p className="field-help" id="url-help">
-              Aceita vídeos, Shorts e playlists públicas. As faixas são processadas uma por vez.
-            </p>
-            <div className="form-row">
-              <input
-                ref={inputRef}
-                id="youtube-url"
-                name="youtube-url"
-                type="url"
-                inputMode="url"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck="false"
-                placeholder="https://www.youtube.com/watch?v=…"
-                value={url}
-                disabled={busy}
-                onChange={(event) => {
-                  setUrl(event.target.value);
-                  setUrlError("");
-                  setJob(null);
-                }}
-                aria-invalid={urlError ? "true" : "false"}
-                aria-describedby={urlError ? "url-help url-error" : "url-help"}
-                required
-              />
-              <button className="primary-button" type="submit" disabled={busy}>
-                {busy ? "Processando…" : "Baixar MP3"}
-              </button>
-            </div>
-            {urlError && (
-              <p className="field-error" id="url-error">
-                {urlError}
-              </p>
-            )}
-          </form>
-
-          {busy && (
-            <div className="job-status" aria-busy="true">
-              <progress
-                aria-label="Progresso do download"
-                max="100"
-                value={progress}
-              />
-              <p className="status-message" role="status" aria-live="polite">
-                {job?.message || "Aguardando o servidor."}
-              </p>
-            </div>
-          )}
-
-          {!busy && job?.status === "completed" && job.kind !== "playlist" && (
-            <div className="result" role="status" aria-live="polite">
-              <p>{job.message}</p>
-              <a className="download-link" href={job.fileUrl}>
-                Salvar arquivo MP3
-              </a>
-            </div>
-          )}
-
-          {!busy && job?.status === "failed" && (
-            <p className="status-error" role="alert">
-              {job.message}
-            </p>
-          )}
-
-          {job?.kind === "playlist" && job.items?.length > 0 && (
-            <section
-              className="playlist-results"
-              aria-labelledby="playlist-results-title"
+          <div className="workspace-panel">
+            <form
+              className="download-form"
+              aria-labelledby="page-title"
+              onSubmit={submit}
             >
-              <h2 id="playlist-results-title">Faixas da playlist</h2>
-              {!busy && (
-                <p className="playlist-summary" role="status" aria-live="polite">
-                  {job.message}
+              <label htmlFor="youtube-url">Link do YouTube</label>
+              <p className="field-help" id="url-help">
+                Vídeos, Shorts e playlists públicas. Faixas processadas em sequência.
+              </p>
+              <div className="form-row">
+                <input
+                  ref={inputRef}
+                  id="youtube-url"
+                  name="youtube-url"
+                  type="url"
+                  inputMode="url"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck="false"
+                  placeholder="https://www.youtube.com/watch?v=…"
+                  value={url}
+                  disabled={busy}
+                  onChange={(event) => {
+                    setUrl(event.target.value);
+                    setUrlError("");
+                    setJob(null);
+                  }}
+                  aria-invalid={urlError ? "true" : "false"}
+                  aria-describedby={urlError ? "url-help url-error" : "url-help"}
+                  required
+                />
+                <button className="primary-button" type="submit" disabled={busy}>
+                  {busy ? "Processando…" : "Baixar MP3"}
+                </button>
+              </div>
+              {urlError && (
+                <p className="field-error" id="url-error">
+                  {urlError}
                 </p>
               )}
-              <ol>
-                {job.items.map((item) => (
-                  <li key={item.index}>
-                    <div className="playlist-track-copy">
-                      <p className="playlist-track-title">{item.title}</p>
-                      <p className="playlist-track-status">{item.message}</p>
-                    </div>
-                    {item.fileUrl && (
-                      <a
-                        className="download-link track-download-link"
-                        href={item.fileUrl}
-                      >
-                        Baixar faixa {item.index}
-                      </a>
-                    )}
-                  </li>
-                ))}
-              </ol>
-            </section>
-          )}
+            </form>
+
+            {busy && (
+              <div className="job-status" aria-busy="true">
+                <progress
+                  aria-label="Progresso do download"
+                  max="100"
+                  value={progress}
+                />
+                <p className="status-message" role="status" aria-live="polite">
+                  {job?.message || "Aguardando o servidor."}
+                </p>
+              </div>
+            )}
+
+            {!busy && job?.status === "completed" && job.kind !== "playlist" && (
+              <div className="result" role="status" aria-live="polite">
+                <p>{job.message}</p>
+                <a className="download-link" href={job.fileUrl}>
+                  Salvar arquivo MP3
+                </a>
+              </div>
+            )}
+
+            {!busy && job?.status === "failed" && (
+              <p className="status-error" role="alert">
+                {job.message}
+              </p>
+            )}
+
+            {job?.kind === "playlist" && job.items?.length > 0 && (
+              <section
+                className="playlist-results"
+                aria-labelledby="playlist-results-title"
+              >
+                <h2 id="playlist-results-title">Faixas da playlist</h2>
+                {!busy && (
+                  <p className="playlist-summary" role="status" aria-live="polite">
+                    {job.message}
+                  </p>
+                )}
+                <ol tabIndex={0} aria-labelledby="playlist-results-title">
+                  {job.items.map((item) => (
+                    <li key={item.index}>
+                      <div className="playlist-track-copy">
+                        <p className="playlist-track-title">{item.title}</p>
+                        <p className="playlist-track-status">{item.message}</p>
+                      </div>
+                      {item.fileUrl && (
+                        <a
+                          className="download-link track-download-link"
+                          href={item.fileUrl}
+                        >
+                          Baixar faixa {item.index}
+                        </a>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            )}
+          </div>
 
           <dl className="download-details">
             <div>
               <dt>Formato</dt>
-              <dd>MP3 a 192 kb/s</dd>
+              <dd>MP3 · 192 kb/s</dd>
             </div>
             <div>
               <dt>Limite</dt>
-              <dd>Vídeo: até 2 horas. Playlist: 120 faixas, 10 horas no total e 6 horas de processamento.</dd>
+              <dd>Vídeo: 2 h · playlist: 120 faixas/10 h · processamento: até 6 h</dd>
             </div>
             <div>
               <dt>Arquivo</dt>
-              <dd>Temporário por 30 minutos</dd>
+              <dd>Temporário · 30 min</dd>
             </div>
           </dl>
         </section>
 
         <aside className="usage-note">
           <p>
-            Use somente conteúdo que você tem autorização para baixar. Este
-            serviço não recebe cookies e não acessa conteúdo privado.
+            Baixe apenas conteúdo autorizado. Sem cookies ou acesso a conteúdo privado.
           </p>
         </aside>
       </main>

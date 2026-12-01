@@ -1,0 +1,40 @@
+- generic [ref=f1e3]:
+  - link "Ir para o conteúdo" [ref=f1e4] [cursor=pointer]:
+    - /url: "#main"
+  - banner [ref=f1e5]:
+    - link "Baixador de MP3, início" [ref=f1e6] [cursor=pointer]:
+      - /url: ./
+      - generic [aria-hidden] [ref=f1e7]: mp3
+      - generic [ref=f1e8]: Baixador de MP3
+    - paragraph [ref=f1e9]: Áudio para ouvir offline
+  - main [ref=f1e10]:
+    - region "Do YouTube ao MP3, faixa a faixa." [ref=f1e11]:
+      - generic [ref=f1e12]:
+        - heading "Do YouTube ao MP3, faixa a faixa." [level=1] [ref=f1e13]
+        - paragraph [ref=f1e14]: Converta um vídeo ou playlist pública do YouTube em MP3, sem instalar nada.
+      - region "Pasta de downloads" [ref=f1e15]:
+        - generic [ref=f1e16]:
+          - heading "Pasta de downloads" [level=2] [ref=f1e17]
+          - paragraph [ref=f1e18]: Carregando a pasta configurada…
+        - button "Escolher pasta" [disabled] [ref=f1e19]
+      - form "Do YouTube ao MP3, faixa a faixa." [ref=f1e20]:
+        - generic [ref=f1e21]: Link do YouTube
+        - paragraph [ref=f1e22]: Aceita vídeos, Shorts e playlists públicas. As faixas são processadas uma por vez.
+        - generic [ref=f1e23]:
+          - textbox "Link do YouTube" [disabled] [ref=f1e24]:
+            - /placeholder: https://www.youtube.com/watch?v=…
+          - button "Baixar MP3" [disabled] [ref=f1e25]
+      - generic [ref=f1e26]:
+        - generic [ref=f1e27]:
+          - term [ref=f1e28]: Formato
+          - definition [ref=f1e29]: MP3 a 192 kb/s
+        - generic [ref=f1e30]:
+          - term [ref=f1e31]: Limite
+          - definition [ref=f1e32]: "Vídeo: até 2 horas. Playlist: 120 faixas, 10 horas no total e 6 horas de processamento."
+        - generic [ref=f1e33]:
+          - term [ref=f1e34]: Arquivo
+          - definition [ref=f1e35]: Temporário por 30 minutos
+    - complementary [ref=f1e36]:
+      - paragraph [ref=f1e37]: Use somente conteúdo que você tem autorização para baixar. Este serviço não recebe cookies e não acessa conteúdo privado.
+  - contentinfo [ref=f1e38]:
+    - paragraph [ref=f1e39]: Downloads temporários. Nada fica salvo permanentemente.

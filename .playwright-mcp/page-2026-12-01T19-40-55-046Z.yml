@@ -1,0 +1,35 @@
+- generic [ref=e3]:
+  - link "Ir para o conteúdo" [ref=e4] [cursor=pointer]:
+    - /url: "#main"
+  - banner [ref=e5]:
+    - link "Baixador de MP3, início" [ref=e6] [cursor=pointer]:
+      - /url: ./
+      - generic [aria-hidden] [ref=e7]: mp3
+      - generic [ref=e8]: Baixador de MP3
+    - paragraph [ref=e9]: Áudio para ouvir offline
+  - main [ref=e10]:
+    - region "Do YouTube ao MP3, faixa a faixa." [ref=e11]:
+      - generic [ref=e12]:
+        - heading "Do YouTube ao MP3, faixa a faixa." [level=1] [ref=e13]
+        - paragraph [ref=e14]: Converta um vídeo ou playlist pública do YouTube em MP3, sem instalar nada.
+      - form "Do YouTube ao MP3, faixa a faixa." [ref=e15]:
+        - generic [ref=e16]: Link do YouTube
+        - paragraph [ref=e17]: Aceita vídeos, Shorts e playlists públicas. As faixas são processadas uma por vez.
+        - generic [ref=e18]:
+          - textbox "Link do YouTube" [ref=e19]:
+            - /placeholder: https://www.youtube.com/watch?v=…
+          - button "Baixar MP3" [ref=e20] [cursor=pointer]
+      - generic [ref=e21]:
+        - generic [ref=e22]:
+          - term [ref=e23]: Formato
+          - definition [ref=e24]: MP3 a 192 kb/s
+        - generic [ref=e25]:
+          - term [ref=e26]: Limite
+          - definition [ref=e27]: "Vídeo: até 2 horas. Playlist: 120 faixas, 10 horas no total e 6 horas de processamento."
+        - generic [ref=e28]:
+          - term [ref=e29]: Arquivo
+          - definition [ref=e30]: Temporário por 30 minutos
+    - complementary [ref=e31]:
+      - paragraph [ref=e32]: Use somente conteúdo que você tem autorização para baixar. Este serviço não recebe cookies e não acessa conteúdo privado.
+  - contentinfo [ref=e33]:
+    - paragraph [ref=e34]: Downloads temporários. Nada fica salvo permanentemente.

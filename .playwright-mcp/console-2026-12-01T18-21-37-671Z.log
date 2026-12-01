@@ -1,0 +1,6 @@
+[     207ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://127.0.0.1:5187/node_modules/.vite/deps/react-dom_client.js?v=59a98ad8:22163
+[     607ms] [ERROR] Access to fetch at 'http://localhost:8000/api/desktop/config' from origin 'http://127.0.0.1:5187' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource. @ http://127.0.0.1:5187/:1
+[     608ms] [ERROR] Failed to load resource: net::ERR_FAILED @ http://localhost:8000/api/desktop/config:1
+[     612ms] [ERROR] Access to fetch at 'http://localhost:8000/api/desktop/config' from origin 'http://127.0.0.1:5187' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource. @ http://127.0.0.1:5187/:1
+[     612ms] [ERROR] Failed to load resource: net::ERR_FAILED @ http://localhost:8000/api/desktop/config:1
+[   25511ms] [LOG] [vite] server connection lost. Polling for restart... @ http://127.0.0.1:5187/@vite/client:865
