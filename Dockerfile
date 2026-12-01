@@ -5,7 +5,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     DOWNLOAD_ROOT=/tmp/baixador-mp3
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg ca-certificates \
+    && apt-get install -y --no-install-recommends ca-certificates curl ffmpeg unzip \
+    && curl -fsSL https://deno.land/install.sh -o /tmp/deno-install.sh \
+    && DENO_INSTALL=/usr/local sh /tmp/deno-install.sh \
+    && deno --version \
+    && rm /tmp/deno-install.sh \
+    && apt-get purge -y --auto-remove curl unzip \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
