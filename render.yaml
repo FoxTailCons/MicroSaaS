@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: baixador-mp3-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: TRUSTED_PROXY_ALLOWLIST
+        value: "*"
