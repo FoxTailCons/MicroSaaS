@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Download, Link2, QrCode } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Download, Link2, Moon, QrCode, Sun } from "lucide-react";
 import LinkShortener from "./components/LinkShortener.jsx";
 import QrCodeGenerator from "./components/QrCodeGenerator.jsx";
 import SeoFaqSection from "./components/SeoFaqSection.jsx";
@@ -37,6 +37,20 @@ const TABS = [
 export default function App() {
   const [activeTab, setActiveTab] = useState("downloads");
   const [qrInitialValue, setQrInitialValue] = useState("");
+  const [theme, setTheme] = useState(() => {
+    const savedTheme = window.localStorage.getItem("baixador-theme");
+    if (savedTheme === "light" || savedTheme === "dark") {
+      return savedTheme;
+    }
+    return window.matchMedia("(prefers-color-scheme: dark)").matches
+      ? "dark"
+      : "light";
+  });
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    window.localStorage.setItem("baixador-theme", theme);
+  }, [theme]);
 
   function openQrCode(value) {
     setQrInitialValue(value);
@@ -70,6 +84,20 @@ export default function App() {
             </button>
           ))}
         </nav>
+        <button
+          aria-label={theme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"}
+          aria-pressed={theme === "dark"}
+          className="theme-toggle"
+          onClick={() => setTheme((current) => (current === "dark" ? "light" : "dark"))}
+          type="button"
+        >
+          {theme === "dark" ? (
+            <Sun aria-hidden="true" size={18} />
+          ) : (
+            <Moon aria-hidden="true" size={18} />
+          )}
+          <span>{theme === "dark" ? "Tema claro" : "Tema escuro"}</span>
+        </button>
       </header>
 
       <main className="tools-main" id="main">

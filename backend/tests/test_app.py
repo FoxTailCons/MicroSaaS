@@ -312,6 +312,83 @@ class InstallerApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 307)
         self.assertEqual(response.headers["location"], "https://downloads.example/installer.exe")
 
+    def test_streams_drive_file_after_confirmation_without_redirecting(self) -> None:
+        class FakeUpstream:
+            def __init__(self, content: bytes, content_type: str) -> None:
+                self.content = content
+                self.headers = {
+                    "Content-Type": content_type,
+                    "Content-Length": str(len(content)),
+                }
+                self.closed = False
+
+            def read(self, size: int = -1) -> bytes:
+                content, self.content = self.content[:size], self.content[size:]
+                return content
+
+            def geturl(self) -> str:
+                return "https://drive.google.com/uc?export=download&id=drive-file-id"
+
+            def close(self) -> None:
+                self.closed = True
+
+        confirmation_page = b"""
+            <form id="download-form" action="https://drive.usercontent.google.com/download" method="get">
+              <input name="id" value="drive-file-id">
+              <input name="export" value="download">
+              <input name="confirm" value="t">
+              <input name="uuid" value="confirmation-token">
+            </form>
+        """
+        page_response = FakeUpstream(confirmation_page, "text/html; charset=utf-8")
+        file_response = FakeUpstream(b"installer-data", "application/octet-stream")
+        shared_url = "https://drive.google.com/file/d/drive-file-id/view?usp=drive_link"
+
+        with patch.dict("os.environ", {"WINDOWS_INSTALLER_URL": shared_url}), patch(
+            "app.urlopen",
+            side_effect=[page_response, file_response],
+        ) as open_url:
+            response = self.client.get("/api/installers/windows")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, b"installer-data")
+        self.assertEqual(
+            response.headers["content-disposition"],
+            'attachment; filename="BaixadorMP3-Setup.exe"',
+        )
+        self.assertEqual(
+            open_url.call_args_list[0].args[0].full_url,
+            "https://drive.google.com/uc?export=download&id=drive-file-id",
+        )
+        confirmation_request = open_url.call_args_list[1].args[0]
+        self.assertIn("confirm=t", confirmation_request.full_url)
+        self.assertIn("uuid=confirmation-token", confirmation_request.full_url)
+        self.assertTrue(page_response.closed)
+        self.assertTrue(file_response.closed)
+
+    def test_reports_drive_file_without_public_download_permission(self) -> None:
+        class FakeUpstream:
+            headers = {"Content-Type": "text/html"}
+
+            def read(self, size: int) -> bytes:
+                return b"<html>Permission denied</html>"
+
+            def geturl(self) -> str:
+                return "https://drive.google.com/uc?export=download&id=drive-file-id"
+
+            def close(self) -> None:
+                pass
+
+        shared_url = "https://drive.google.com/file/d/drive-file-id/view"
+        with patch.dict("os.environ", {"ANDROID_INSTALLER_URL": shared_url}), patch(
+            "app.urlopen",
+            return_value=FakeUpstream(),
+        ):
+            response = self.client.get("/api/installers/android")
+
+        self.assertEqual(response.status_code, 502)
+        self.assertIn("compartilhamento", response.json()["detail"])
+
     def test_reports_missing_installer(self) -> None:
         with patch.object(
             backend,

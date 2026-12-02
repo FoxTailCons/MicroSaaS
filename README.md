@@ -62,15 +62,23 @@ API por URLs diretas.
 Os instaladores têm cerca de 104 MB (EXE) e 89 MB (APK); por isso, não são
 incluídos no repositório nem na imagem Docker. Hospede cada arquivo em
 armazenamento HTTPS e configure `WINDOWS_INSTALLER_URL` e
-`ANDROID_INSTALLER_URL` no ambiente do backend. As rotas de download
-redirecionam para esses endereços.
+`ANDROID_INSTALLER_URL` no ambiente do backend. Para links compartilhados do
+Google Drive (`https://drive.google.com/file/d/ID/view`), a API processa a
+confirmação e transmite o arquivo como anexo do próprio site. Para outras URLs
+HTTPS, a API redireciona diretamente. Os arquivos precisam estar acessíveis
+publicamente no Drive; o tráfego passa pela API e conta para os limites de
+banda do Render.
+
+O frontend também oferece um botão de tema escuro no cabeçalho. Na primeira
+visita, segue a preferência do sistema operacional e depois lembra a escolha
+no navegador.
 
 O `render.yaml` publica o frontend como Static Site e a API como Web Service,
 ligando automaticamente `VITE_API_URL` e `ALLOWED_ORIGINS` às URLs públicas de
-cada serviço. Ao sincronizar o Blueprint no Render, informe `MONGODB_URI`,
-`WINDOWS_INSTALLER_URL` e `ANDROID_INSTALLER_URL`. Em plano gratuito, a API
-pode dormir após inatividade; o frontend estático continua disponível, mas as
-primeiras chamadas podem aguardar o backend iniciar.
+cada serviço. Os links públicos do Drive já estão no Blueprint; ao sincronizá-lo
+no Render, informe `MONGODB_URI`. Em plano gratuito, a API pode dormir após
+inatividade; o frontend estático continua disponível, mas as primeiras
+chamadas podem aguardar o backend iniciar.
 
 No GitHub, em **Settings → Pages → Build and deployment**, selecione **GitHub
 Actions** como a fonte de publicação. Se estiver selecionada a branch `main`,

@@ -8,20 +8,27 @@ import time
 from collections import defaultdict, deque
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
+from html.parser import HTMLParser
 from pathlib import Path
 from threading import Lock, Timer
 from typing import Any, Literal
-from urllib.parse import parse_qs, urlsplit
+from urllib.error import URLError
+from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
+from urllib.request import Request as UrlRequest
+from urllib.request import urlopen
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, RedirectResponse, Response, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from pymongo import MongoClient, ReturnDocument
 from pymongo.collection import Collection
 from pymongo.errors import DuplicateKeyError, PyMongoError
 
 logger = logging.getLogger("baixador")
+DRIVE_DOWNLOAD_HOSTS = {"drive.google.com", "drive.usercontent.google.com"}
+INSTALLER_DOWNLOAD_TIMEOUT_SECONDS = 30
+MAX_DRIVE_CONFIRMATION_HTML_BYTES = 1024 * 1024
 
 MAX_URL_LENGTH = 2048
 MAX_DURATION_SECONDS = 2 * 60 * 60
@@ -854,6 +861,181 @@ def link_stats(slug: str) -> dict[str, Any]:
     }
 
 
+class DriveConfirmationFormParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.forms: list[dict[str, Any]] = []
+        self._current_form: dict[str, Any] | None = None
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attributes = dict(attrs)
+        if tag == "form":
+            self._current_form = {
+                "action": attributes.get("action"),
+                "method": (attributes.get("method") or "get").lower(),
+                "fields": {},
+            }
+            self.forms.append(self._current_form)
+        elif tag == "input" and self._current_form is not None:
+            name = attributes.get("name")
+            if name:
+                self._current_form["fields"][name] = attributes.get("value") or ""
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "form":
+            self._current_form = None
+
+
+def _validate_drive_download_url(url: str) -> None:
+    parsed_url = urlsplit(url)
+    if parsed_url.port not in (None, 443):
+        raise HTTPException(
+            status_code=502,
+            detail="O Google Drive retornou um destino de download inválido.",
+        )
+    if (
+        parsed_url.scheme != "https"
+        or parsed_url.hostname not in DRIVE_DOWNLOAD_HOSTS
+        or parsed_url.username is not None
+        or parsed_url.password is not None
+    ):
+        raise HTTPException(
+            status_code=502,
+            detail="O Google Drive retornou um destino de download inválido.",
+        )
+
+
+def _normalize_drive_download_url(url: str) -> str:
+    parsed_url = urlsplit(url)
+    if parsed_url.hostname not in DRIVE_DOWNLOAD_HOSTS:
+        return url
+
+    file_ids = parse_qs(parsed_url.query).get("id", [])
+    if not file_ids:
+        match = re.search(r"/file/d/([A-Za-z0-9_-]+)", parsed_url.path)
+        if match:
+            file_ids = [match.group(1)]
+    if not file_ids or not re.fullmatch(r"[A-Za-z0-9_-]+", file_ids[0]):
+        raise HTTPException(
+            status_code=503,
+            detail="A URL do Google Drive não contém um ID de arquivo válido.",
+        )
+    return f"https://drive.google.com/uc?export=download&id={file_ids[0]}"
+
+
+def _open_drive_download(url: str):
+    request = UrlRequest(
+        url,
+        headers={"User-Agent": "Mozilla/5.0 (compatible; BaixadorMP3/1.0)"},
+    )
+    response = urlopen(request, timeout=INSTALLER_DOWNLOAD_TIMEOUT_SECONDS)
+    try:
+        _validate_drive_download_url(response.geturl())
+    except HTTPException:
+        response.close()
+        raise
+    content_type = response.headers.get("Content-Type", "").lower()
+    if "text/html" not in content_type:
+        return response
+
+    confirmation_html = response.read(MAX_DRIVE_CONFIRMATION_HTML_BYTES + 1)
+    response.close()
+    if len(confirmation_html) > MAX_DRIVE_CONFIRMATION_HTML_BYTES:
+        raise HTTPException(
+            status_code=502,
+            detail="A página de confirmação do Google Drive é maior que o esperado.",
+        )
+
+    parser = DriveConfirmationFormParser()
+    parser.feed(confirmation_html.decode("utf-8", errors="replace"))
+    form = next(
+        (
+            candidate
+            for candidate in parser.forms
+            if candidate["action"] and "confirm" in candidate["fields"]
+        ),
+        None,
+    )
+    if form is None:
+        raise HTTPException(
+            status_code=502,
+            detail="O Google Drive não forneceu um download acessível. Verifique o compartilhamento do arquivo.",
+        )
+
+    action_url = urljoin(response.geturl(), form["action"])
+    _validate_drive_download_url(action_url)
+    encoded_fields = urlencode(form["fields"])
+    if form["method"] == "post":
+        confirmation_request = UrlRequest(
+            action_url,
+            data=encoded_fields.encode("ascii"),
+            headers={
+                "Content-Type": "application/x-www-form-urlencoded",
+                "User-Agent": "Mozilla/5.0 (compatible; BaixadorMP3/1.0)",
+            },
+            method="POST",
+        )
+    else:
+        separator = "&" if urlsplit(action_url).query else "?"
+        confirmation_request = UrlRequest(
+            f"{action_url}{separator}{encoded_fields}",
+            headers={"User-Agent": "Mozilla/5.0 (compatible; BaixadorMP3/1.0)"},
+        )
+
+    confirmed_response = urlopen(
+        confirmation_request,
+        timeout=INSTALLER_DOWNLOAD_TIMEOUT_SECONDS,
+    )
+    try:
+        _validate_drive_download_url(confirmed_response.geturl())
+    except HTTPException:
+        confirmed_response.close()
+        raise
+    if "text/html" in confirmed_response.headers.get("Content-Type", "").lower():
+        confirmed_response.close()
+        raise HTTPException(
+            status_code=502,
+            detail="O Google Drive não liberou o arquivo para download. Confira as permissões e a cota do Drive.",
+        )
+    return confirmed_response
+
+
+def _stream_drive_installer(url: str, filename: str, media_type: str) -> StreamingResponse:
+    try:
+        url = _normalize_drive_download_url(url)
+        _validate_drive_download_url(url)
+        upstream = _open_drive_download(url)
+    except HTTPException:
+        raise
+    except (OSError, URLError, TimeoutError, ValueError) as error:
+        logger.warning("Could not open installer from Google Drive: %s", error)
+        raise HTTPException(
+            status_code=502,
+            detail="Não foi possível iniciar o download no Google Drive. Tente novamente mais tarde.",
+        ) from error
+
+    headers = {
+        "Content-Disposition": f'attachment; filename="{filename}"',
+        "Cache-Control": "no-store",
+    }
+    content_length = upstream.headers.get("Content-Length")
+    if content_length and content_length.isdigit():
+        headers["Content-Length"] = content_length
+
+    def stream_content():
+        try:
+            while chunk := upstream.read(64 * 1024):
+                yield chunk
+        finally:
+            upstream.close()
+
+    return StreamingResponse(
+        stream_content(),
+        media_type=media_type,
+        headers=headers,
+    )
+
+
 def installer_response(
     installer_path: Path,
     filename: str,
@@ -873,6 +1055,8 @@ def installer_response(
                 status_code=503,
                 detail=f"A configuração {redirect_url_env} deve ser uma URL HTTPS válida.",
             ) from error
+        if parsed_url.hostname in DRIVE_DOWNLOAD_HOSTS:
+            return _stream_drive_installer(redirect_url, filename, media_type)
         return RedirectResponse(redirect_url, status_code=307)
 
     if not installer_path.is_file():
