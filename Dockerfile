@@ -19,4 +19,4 @@ RUN pip install --no-cache-dir -r /app/requirements.txt
 COPY backend/app.py /app/app.py
 
 EXPOSE 8000
-CMD ["sh", "-c", "uvicorn app:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips=${TRUSTED_PROXY_ALLOWLIST:-127.0.0.1}"]
+CMD ["sh", "-c", "uvicorn app:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips=\"${TRUSTED_PROXY_ALLOWLIST:-127.0.0.1}\""]
