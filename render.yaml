@@ -10,3 +10,11 @@ services:
         sync: false
       - key: TRUSTED_PROXY_ALLOWLIST
         value: "*"
+      - key: MONGODB_URI
+        sync: false
+      - key: MONGODB_DATABASE
+        value: baixador_mp3
+      - key: WINDOWS_INSTALLER_URL
+        sync: false
+      - key: ANDROID_INSTALLER_URL
+        sync: false

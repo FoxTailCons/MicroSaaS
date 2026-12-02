@@ -1,146 +1,47 @@
-import { useEffect, useRef, useState } from "react";
-import { isSupportedYoutubeUrl } from "./youtubeUrl.js";
+import { useState } from "react";
+import { Download, Link2, QrCode } from "lucide-react";
+import LinkShortener from "./components/LinkShortener.jsx";
+import QrCodeGenerator from "./components/QrCodeGenerator.jsx";
+import SeoFaqSection from "./components/SeoFaqSection.jsx";
+import { API_URL } from "./services/api.js";
 
-const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"
-).replace(/\/+$/, "");
-const POLL_INTERVAL_MS = 1500;
-const MAX_WAIT_MS = 30 * 60 * 1000;
-const MAX_PLAYLIST_WAIT_MS = 6 * 60 * 60 * 1000 + 5 * 60 * 1000;
+const windowsDownloadUrl =
+  import.meta.env.VITE_WINDOWS_DOWNLOAD_URL ||
+  `${API_URL}/api/installers/windows`;
+const androidDownloadUrl =
+  import.meta.env.VITE_ANDROID_DOWNLOAD_URL ||
+  `${API_URL}/api/installers/android`;
+const DOWNLOADS = [
+  {
+    id: "windows",
+    label: "Windows",
+    title: "Aplicativo para Windows",
+    description: "Instalador desktop EXE · 104 MB.",
+    url: windowsDownloadUrl,
+  },
+  {
+    id: "android",
+    label: "Android",
+    title: "Aplicativo para Android",
+    description: "APK de teste (build debug) · 89 MB.",
+    url: androidDownloadUrl,
+  },
+];
 
-function wait(milliseconds, signal) {
-  return new Promise((resolve, reject) => {
-    const onAbort = () => {
-      window.clearTimeout(timer);
-      reject(new DOMException("Request aborted", "AbortError"));
-    };
-    const timer = window.setTimeout(() => {
-      signal.removeEventListener("abort", onAbort);
-      resolve();
-    }, milliseconds);
-    signal.addEventListener("abort", onAbort, { once: true });
-    if (signal.aborted) onAbort();
-  });
-}
-
-function apiError(response, fallback) {
-  if (response.status === 429) {
-    return "O limite temporário foi atingido. Aguarde alguns minutos e tente novamente.";
-  }
-  if (response.status === 404) {
-    return "O servidor reiniciou e perdeu o arquivo temporário. Inicie outro download.";
-  }
-  return fallback;
-}
+const TABS = [
+  { id: "downloads", label: "Downloads", icon: Download },
+  { id: "shortener", label: "Encurtador de link", icon: Link2 },
+  { id: "qr", label: "Gerador de QR Code", icon: QrCode },
+];
 
 export default function App() {
-  const [url, setUrl] = useState("");
-  const [urlError, setUrlError] = useState("");
-  const [job, setJob] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const controllerRef = useRef(null);
-  const inputRef = useRef(null);
+  const [activeTab, setActiveTab] = useState("downloads");
+  const [qrInitialValue, setQrInitialValue] = useState("");
 
-  useEffect(() => () => controllerRef.current?.abort(), []);
-
-  async function submit(event) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    if (!form.reportValidity()) return;
-
-    const cleanUrl = url.trim();
-    if (!isSupportedYoutubeUrl(cleanUrl)) {
-      setUrlError("Use um link HTTPS de vídeo ou playlist pública do YouTube.");
-      inputRef.current?.focus();
-      return;
-    }
-
-    const isPlaylist = new URL(cleanUrl).pathname === "/playlist";
-    setUrlError("");
-    setBusy(true);
-    setJob({ status: "queued", message: "Conectando ao servidor." });
-    controllerRef.current?.abort();
-    const controller = new AbortController();
-    controllerRef.current = controller;
-
-    try {
-      const endpoint = isPlaylist ? "playlists" : "downloads";
-      const response = await fetch(`${API_BASE_URL}/api/${endpoint}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: cleanUrl }),
-        signal: controller.signal,
-      });
-      if (!response.ok) {
-        throw new Error(
-          apiError(response, "Não foi possível iniciar. Confira o link e tente novamente."),
-        );
-      }
-
-      const { id } = await response.json();
-      const deadline =
-        Date.now() + (isPlaylist ? MAX_PLAYLIST_WAIT_MS : MAX_WAIT_MS);
-
-      while (Date.now() < deadline) {
-        await wait(POLL_INTERVAL_MS, controller.signal);
-        const statusResponse = await fetch(
-          `${API_BASE_URL}/api/downloads/${encodeURIComponent(id)}`,
-          { signal: controller.signal },
-        );
-        if (!statusResponse.ok) {
-          throw new Error(
-            apiError(statusResponse, "Não foi possível consultar o download."),
-          );
-        }
-
-        const nextJob = await statusResponse.json();
-        const displayedJob =
-          nextJob.kind === "playlist"
-            ? {
-                ...nextJob,
-                items: nextJob.items.map((item) => ({
-                  ...item,
-                  fileUrl: item.file_url
-                    ? new URL(item.file_url, API_BASE_URL).href
-                    : null,
-                })),
-              }
-            : nextJob;
-        setJob(displayedJob);
-        if (nextJob.status === "completed") {
-          if (nextJob.kind !== "playlist") {
-            setJob({
-              ...displayedJob,
-              fileUrl: `${API_BASE_URL}/api/downloads/${encodeURIComponent(id)}/file`,
-            });
-          }
-          return;
-        }
-        if (nextJob.status === "failed") return;
-      }
-
-      setJob({
-        status: "failed",
-        message: isPlaylist
-          ? "O tempo de espera acabou. Tente novamente com uma playlist menor."
-          : "O tempo de espera acabou. Tente novamente com um vídeo menor.",
-      });
-    } catch (error) {
-      if (error.name !== "AbortError") {
-        setJob({
-          status: "failed",
-          message:
-            error instanceof TypeError
-              ? "Não foi possível conectar à API. Verifique a configuração do servidor."
-              : error.message,
-        });
-      }
-    } finally {
-      setBusy(false);
-    }
+  function openQrCode(value) {
+    setQrInitialValue(value);
+    setActiveTab("qr");
   }
-
-  const progress = Number.isFinite(job?.progress) ? job.progress : undefined;
 
   return (
     <div className="app-shell">
@@ -155,158 +56,129 @@ export default function App() {
           </span>
           <span>Baixador de MP3</span>
         </a>
-        <p className="topbar-note">Áudio para ouvir offline</p>
+        <nav className="app-nav" aria-label="Ferramentas">
+          {TABS.map(({ id, label, icon: Icon }) => (
+            <button
+              aria-current={activeTab === id ? "page" : undefined}
+              className={activeTab === id ? "nav-button nav-button--active" : "nav-button"}
+              key={id}
+              onClick={() => setActiveTab(id)}
+              type="button"
+            >
+              <Icon aria-hidden="true" size={17} />
+              <span>{label}</span>
+            </button>
+          ))}
+        </nav>
       </header>
 
-      <main id="main">
-        <section
-          className={
-            job?.kind === "playlist" && job.items?.length > 0
-              ? "workspace workspace--playlist"
-              : "workspace"
-          }
-          aria-labelledby={
-            job?.kind === "playlist" && job.items?.length > 0
-              ? "playlist-results-title"
-              : "page-title"
-          }
-        >
-          <div className="workspace-copy">
-            <h1 id="page-title">Do YouTube ao MP3, faixa a faixa.</h1>
-            <p className="lead">
-              Converta um vídeo ou playlist pública do YouTube em MP3, sem instalar nada.
-            </p>
-          </div>
-
-          <div className="workspace-panel">
-            <form
-              className="download-form"
-              aria-labelledby="page-title"
-              onSubmit={submit}
-            >
-              <label htmlFor="youtube-url">Link do YouTube</label>
-              <p className="field-help" id="url-help">
-                Vídeos, Shorts e playlists públicas. Faixas processadas em sequência.
+      <main className="tools-main" id="main">
+        {activeTab === "downloads" && (
+          <section aria-labelledby="page-title" className="downloads-page">
+            <div className="page-intro">
+              <p className="eyebrow">Aplicativos e ferramentas gratuitas</p>
+              <h1 id="page-title">Baixe o app ou crie links e QR Codes.</h1>
+              <p className="lead">
+                Escolha seu aplicativo ou use as ferramentas online, sem cadastro.
               </p>
-              <div className="form-row">
-                <input
-                  ref={inputRef}
-                  id="youtube-url"
-                  name="youtube-url"
-                  type="url"
-                  inputMode="url"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck="false"
-                  placeholder="https://www.youtube.com/watch?v=…"
-                  value={url}
-                  disabled={busy}
-                  onChange={(event) => {
-                    setUrl(event.target.value);
-                    setUrlError("");
-                    setJob(null);
-                  }}
-                  aria-invalid={urlError ? "true" : "false"}
-                  aria-describedby={urlError ? "url-help url-error" : "url-help"}
-                  required
-                />
-                <button className="primary-button" type="submit" disabled={busy}>
-                  {busy ? "Processando…" : "Baixar MP3"}
+              <div aria-label="Benefícios" className="trust-badges">
+                <span>100% Grátis</span>
+                <span>Sem Cadastro</span>
+                <span>QR Codes estáticos e permanentes</span>
+              </div>
+            </div>
+
+            <section aria-labelledby="downloads-title" className="downloads-section">
+              <div className="section-heading">
+                <div>
+                  <p className="eyebrow">Instale no seu dispositivo</p>
+                  <h2 id="downloads-title">Downloads</h2>
+                </div>
+                <p>Os instaladores são distribuídos pelas releases oficiais do projeto.</p>
+              </div>
+              <div className="download-cards">
+                {DOWNLOADS.map((item) => (
+                  <article className="download-card" key={item.id}>
+                    <span className="platform-tag">{item.label}</span>
+                    <h3>{item.title}</h3>
+                    <p>{item.description}</p>
+                    <a
+                      className="primary-button"
+                      href={item.url}
+                    >
+                      <Download aria-hidden="true" size={18} />
+                      Baixar {item.id === "windows" ? "EXE" : "APK"}
+                    </a>
+                  </article>
+                ))}
+              </div>
+            </section>
+
+            <section aria-labelledby="tools-title" className="quick-tools">
+              <div className="section-heading">
+                <div>
+                  <p className="eyebrow">Sem instalar nada</p>
+                  <h2 id="tools-title">Ferramentas de links</h2>
+                </div>
+              </div>
+              <div className="tool-cards">
+                <button
+                  className="tool-card"
+                  onClick={() => setActiveTab("shortener")}
+                  type="button"
+                >
+                  <Link2 aria-hidden="true" size={21} />
+                  <span>
+                    <strong>Encurtador de Link</strong>
+                    <small>Crie links curtos e acompanhe cliques.</small>
+                  </span>
+                </button>
+                <button
+                  className="tool-card"
+                  onClick={() => setActiveTab("qr")}
+                  type="button"
+                >
+                  <QrCode aria-hidden="true" size={21} />
+                  <span>
+                    <strong>Gerador de QR Code</strong>
+                    <small>Crie QR Codes estáticos que não expiram.</small>
+                  </span>
                 </button>
               </div>
-              {urlError && (
-                <p className="field-error" id="url-error">
-                  {urlError}
-                </p>
-              )}
-            </form>
+            </section>
+          </section>
+        )}
 
-            {busy && (
-              <div className="job-status" aria-busy="true">
-                <progress
-                  aria-label="Progresso do download"
-                  max="100"
-                  value={progress}
-                />
-                <p className="status-message" role="status" aria-live="polite">
-                  {job?.message || "Aguardando o servidor."}
-                </p>
-              </div>
-            )}
+        {activeTab === "shortener" && (
+          <section className="tool-page" aria-labelledby="shortener-title">
+            <div className="page-intro">
+              <p className="eyebrow">Grátis · sem cadastro</p>
+              <h1 id="shortener-title">Encurtador de Link</h1>
+              <p className="lead">Crie um link curto e consulte os cliques quando quiser.</p>
+            </div>
+            <LinkShortener onGenerateQr={openQrCode} />
+            <SeoFaqSection />
+          </section>
+        )}
 
-            {!busy && job?.status === "completed" && job.kind !== "playlist" && (
-              <div className="result" role="status" aria-live="polite">
-                <p>{job.message}</p>
-                <a className="download-link" href={job.fileUrl}>
-                  Salvar arquivo MP3
-                </a>
-              </div>
-            )}
-
-            {!busy && job?.status === "failed" && (
-              <p className="status-error" role="alert">
-                {job.message}
+        {activeTab === "qr" && (
+          <section className="tool-page" aria-labelledby="qr-title">
+            <div className="page-intro">
+              <p className="eyebrow">Grátis · gerado no seu dispositivo</p>
+              <h1 id="qr-title">Gerador de QR Code (Não Expira)</h1>
+              <p className="lead">
+                Personalize e baixe um QR Code estático. Seus dados não são enviados
+                para o servidor.
               </p>
-            )}
-
-            {job?.kind === "playlist" && job.items?.length > 0 && (
-              <section
-                className="playlist-results"
-                aria-labelledby="playlist-results-title"
-              >
-                <h2 id="playlist-results-title">Faixas da playlist</h2>
-                {!busy && (
-                  <p className="playlist-summary" role="status" aria-live="polite">
-                    {job.message}
-                  </p>
-                )}
-                <ol tabIndex={0} aria-labelledby="playlist-results-title">
-                  {job.items.map((item) => (
-                    <li key={item.index}>
-                      <div className="playlist-track-copy">
-                        <p className="playlist-track-title">{item.title}</p>
-                        <p className="playlist-track-status">{item.message}</p>
-                      </div>
-                      {item.fileUrl && (
-                        <a
-                          className="download-link track-download-link"
-                          href={item.fileUrl}
-                        >
-                          Baixar faixa {item.index}
-                        </a>
-                      )}
-                    </li>
-                  ))}
-                </ol>
-              </section>
-            )}
-          </div>
-
-          <dl className="download-details">
-            <div>
-              <dt>Formato</dt>
-              <dd>MP3 · 192 kb/s</dd>
             </div>
-            <div>
-              <dt>Limite</dt>
-              <dd>Vídeo: 2 h · playlist: 120 faixas/10 h · processamento: até 6 h</dd>
-            </div>
-            <div>
-              <dt>Arquivo</dt>
-              <dd>Temporário · 30 min</dd>
-            </div>
-          </dl>
-        </section>
-
-        <aside className="usage-note">
-          <p>
-            Baixe apenas conteúdo autorizado. Sem cookies ou acesso a conteúdo privado.
-          </p>
-        </aside>
+            <QrCodeGenerator initialValue={qrInitialValue} />
+            <SeoFaqSection />
+          </section>
+        )}
       </main>
 
       <footer className="footer">
-        <p>Downloads temporários. Nada fica salvo permanentemente.</p>
+        <p>QR Codes estáticos: permanentes e sem expiração.</p>
       </footer>
     </div>
   );

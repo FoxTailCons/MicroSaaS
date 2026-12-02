@@ -1,11 +1,13 @@
 import logging
 import os
 import re
+import secrets
 import shutil
 import tempfile
 import time
 from collections import defaultdict, deque
 from dataclasses import dataclass, field, replace
+from datetime import datetime, timezone
 from pathlib import Path
 from threading import Lock, Timer
 from typing import Any, Literal
@@ -13,8 +15,11 @@ from urllib.parse import parse_qs, urlsplit
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
+from pymongo import MongoClient, ReturnDocument
+from pymongo.collection import Collection
+from pymongo.errors import DuplicateKeyError, PyMongoError
 
 logger = logging.getLogger("baixador")
 
@@ -28,6 +33,43 @@ MAX_DOWNLOAD_SECONDS = 30 * 60
 MAX_PLAYLIST_PROCESSING_SECONDS = 6 * 60 * 60
 MAX_PLAYLIST_ITEMS = 120
 MAX_PLAYLIST_TOTAL_DURATION_SECONDS = 10 * 60 * 60
+SHORT_SLUG_PATTERN = re.compile(r"^[A-Za-z0-9_-]{3,25}$")
+SHORT_URL_MAX_LENGTH = 2048
+SHORTEN_REQUESTS_PER_IP = 20
+SHORTEN_RATE_WINDOW_SECONDS = 60
+
+MONGODB_URI = os.environ.get("MONGODB_URI", "").strip()
+MONGODB_DATABASE = os.environ.get("MONGODB_DATABASE", "baixador_mp3")
+DESKTOP_INSTALLER_ROOT = Path(
+    os.environ.get(
+        "DESKTOP_INSTALLER_ROOT",
+        str(
+            Path(__file__).resolve().parents[2]
+            / "Baixador de MP3-windows-desktop-installer"
+        ),
+    )
+)
+WINDOWS_INSTALLER_PATH = Path(
+    os.environ.get(
+        "WINDOWS_INSTALLER_PATH",
+        str(DESKTOP_INSTALLER_ROOT / "dist" / "BaixadorMP3-Setup.exe"),
+    )
+)
+ANDROID_INSTALLER_PATH = Path(
+    os.environ.get(
+        "ANDROID_INSTALLER_PATH",
+        str(
+            DESKTOP_INSTALLER_ROOT
+            / "android"
+            / "app"
+            / "build"
+            / "outputs"
+            / "apk"
+            / "debug"
+            / "app-debug.apk"
+        ),
+    )
+)
 
 YOUTUBE_HOSTS = {
     "youtube.com",
@@ -277,6 +319,11 @@ class JobStore:
 
 
 store = JobStore(DOWNLOAD_ROOT)
+shorten_requests: dict[str, deque[float]] = defaultdict(deque)
+shorten_requests_lock = Lock()
+mongo_client: MongoClient | None = None
+mongo_collection: Collection[dict[str, Any]] | None = None
+mongo_lock = Lock()
 
 
 def schedule_job_expiration() -> None:
@@ -312,6 +359,88 @@ class DownloadRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     url: str = Field(min_length=12, max_length=MAX_URL_LENGTH)
+
+
+def get_links_collection() -> Collection[dict[str, Any]]:
+    global mongo_client, mongo_collection
+    if not MONGODB_URI:
+        raise HTTPException(
+            status_code=503,
+            detail="O serviço de links não está configurado. Defina MONGODB_URI.",
+        )
+
+    with mongo_lock:
+        if mongo_collection is not None:
+            return mongo_collection
+        if mongo_client is None:
+            mongo_client = MongoClient(MONGODB_URI, serverSelectionTimeoutMS=3000)
+        client = mongo_client
+
+    try:
+        client.admin.command("ping")
+        collection = client[MONGODB_DATABASE]["short_links"]
+        collection.create_index("slug", unique=True)
+        with mongo_lock:
+            mongo_collection = collection
+        return collection
+    except PyMongoError as error:
+        logger.exception("Could not connect to the short-link database")
+        raise HTTPException(
+            status_code=503,
+            detail="O banco de dados do encurtador está indisponível.",
+        ) from error
+
+
+def is_valid_short_url(value: str) -> bool:
+    if (
+        not value
+        or len(value) > SHORT_URL_MAX_LENGTH
+        or value != value.strip()
+        or "\\" in value
+        or any(character.isspace() or ord(character) < 32 for character in value)
+    ):
+        return False
+    try:
+        parsed = urlsplit(value)
+        _ = parsed.port
+        return (
+            parsed.scheme in {"http", "https"}
+            and bool(parsed.hostname)
+            and parsed.username is None
+            and parsed.password is None
+        )
+    except ValueError:
+        return False
+
+
+def check_shorten_rate_limit(client: str) -> None:
+    now = time.monotonic()
+    with shorten_requests_lock:
+        requests = shorten_requests[client]
+        while requests and now - requests[0] >= SHORTEN_RATE_WINDOW_SECONDS:
+            requests.popleft()
+        if len(requests) >= SHORTEN_REQUESTS_PER_IP:
+            raise HTTPException(
+                status_code=429,
+                detail="Limite de solicitações excedido. Aguarde e tente novamente.",
+            )
+        requests.append(now)
+
+
+def get_link_or_404(slug: str) -> dict[str, Any]:
+    if not SHORT_SLUG_PATTERN.fullmatch(slug):
+        raise HTTPException(status_code=404, detail="Link não encontrado.")
+    try:
+        link = get_links_collection().find_one({"slug": slug})
+    except PyMongoError as error:
+        logger.exception("Could not read a short link")
+        raise HTTPException(
+            status_code=503,
+            detail="O banco de dados do encurtador está indisponível.",
+        ) from error
+    if link is None:
+        raise HTTPException(status_code=404, detail="Link não encontrado.")
+    return link
 
 
 def get_job_or_404(job_id: str) -> DownloadJob:
@@ -630,6 +759,151 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@app.post("/api/shorten", status_code=201)
+async def shorten_link(request: Request) -> dict[str, Any]:
+    try:
+        payload = await request.json()
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail="Envie um corpo JSON válido.") from error
+
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="Envie um objeto JSON.")
+
+    url = payload.get("url")
+    custom_slug = payload.get("custom_slug")
+    website_hp = payload.get("website_hp", "")
+    if not isinstance(url, str) or not is_valid_short_url(url):
+        raise HTTPException(
+            status_code=400,
+            detail="Informe uma URL HTTP ou HTTPS válida.",
+        )
+    if custom_slug is not None and (
+        not isinstance(custom_slug, str)
+        or (custom_slug and not SHORT_SLUG_PATTERN.fullmatch(custom_slug))
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="O apelido deve ter de 3 a 25 caracteres: letras, números, hífen ou sublinhado.",
+        )
+    if not isinstance(website_hp, str):
+        raise HTTPException(status_code=400, detail="Campo de formulário inválido.")
+    if website_hp.strip():
+        raise HTTPException(status_code=400, detail="Solicitação recusada.")
+
+    client_ip = request.client.host if request.client is not None else "unknown"
+    check_shorten_rate_limit(client_ip)
+    collection = get_links_collection()
+
+    for _ in range(5):
+        slug = custom_slug or secrets.token_urlsafe(6)
+        document = {
+            "slug": slug,
+            "original_url": url,
+            "clicks": 0,
+            "created_at": datetime.now(timezone.utc),
+        }
+        try:
+            collection.insert_one(document)
+        except DuplicateKeyError as error:
+            if custom_slug:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Este apelido já está em uso. Escolha outro.",
+                ) from error
+            continue
+        except PyMongoError as error:
+            logger.exception("Could not save a short link")
+            raise HTTPException(
+                status_code=503,
+                detail="Não foi possível salvar o link no banco de dados.",
+            ) from error
+
+        base_url = os.environ.get("PUBLIC_BASE_URL", "").strip().rstrip("/")
+        if not base_url:
+            base_url = str(request.base_url).rstrip("/")
+        return {
+            "slug": slug,
+            "short_url": f"{base_url}/{slug}",
+            "original_url": url,
+            "clicks": 0,
+        }
+
+    raise HTTPException(
+        status_code=503,
+        detail="Não foi possível reservar um apelido único. Tente novamente.",
+    )
+
+
+@app.get("/api/stats/{slug}")
+def link_stats(slug: str) -> dict[str, Any]:
+    link = get_link_or_404(slug)
+    created_at = link["created_at"]
+    if created_at.tzinfo is None:
+        created_at = created_at.replace(tzinfo=timezone.utc)
+    return {
+        "slug": link["slug"],
+        "original_url": link["original_url"],
+        "clicks": link["clicks"],
+        "created_at": created_at.isoformat(),
+    }
+
+
+def installer_response(
+    installer_path: Path,
+    filename: str,
+    media_type: str,
+    redirect_url_env: str,
+) -> Response:
+    redirect_url = os.environ.get(redirect_url_env, "").strip()
+    if redirect_url:
+        try:
+            parsed_url = urlsplit(redirect_url)
+            if parsed_url.scheme != "https" or not parsed_url.hostname:
+                raise ValueError("Installer redirect URLs must use HTTPS.")
+            _ = parsed_url.port
+        except ValueError as error:
+            logger.error("Invalid %s configuration", redirect_url_env)
+            raise HTTPException(
+                status_code=503,
+                detail=f"A configuração {redirect_url_env} deve ser uma URL HTTPS válida.",
+            ) from error
+        return RedirectResponse(redirect_url, status_code=307)
+
+    if not installer_path.is_file():
+        logger.error("Configured installer file is unavailable: %s", installer_path)
+        raise HTTPException(
+            status_code=404,
+            detail=f"O instalador {filename} não está disponível no servidor.",
+        )
+
+    return FileResponse(
+        installer_path,
+        media_type=media_type,
+        filename=filename,
+        headers={"Cache-Control": "public, max-age=3600"},
+    )
+
+
+@app.get("/api/installers/windows")
+def windows_installer() -> Response:
+    return installer_response(
+        WINDOWS_INSTALLER_PATH,
+        "BaixadorMP3-Setup.exe",
+        "application/vnd.microsoft.portable-executable",
+        "WINDOWS_INSTALLER_URL",
+    )
+
+
+@app.get("/api/installers/android")
+def android_installer() -> Response:
+    return installer_response(
+        ANDROID_INSTALLER_PATH,
+        "BaixadorMP3.apk",
+        "application/vnd.android.package-archive",
+        "ANDROID_INSTALLER_URL",
+    )
+
+
 @app.post("/api/downloads", status_code=202)
 def create_download(
     payload: DownloadRequest,
@@ -737,3 +1011,27 @@ def download_playlist_file(job_id: str, item_index: int) -> FileResponse:
         filename=f"faixa-{item.index:02d}.mp3",
         headers={"Cache-Control": "no-store"},
     )
+
+
+@app.get("/{slug}")
+def redirect_short_link(slug: str) -> RedirectResponse:
+    if not SHORT_SLUG_PATTERN.fullmatch(slug):
+        raise HTTPException(status_code=404, detail="Link não encontrado.")
+    try:
+        link = get_links_collection().find_one_and_update(
+            {"slug": slug},
+            {"$inc": {"clicks": 1}},
+            return_document=ReturnDocument.AFTER,
+        )
+    except PyMongoError as error:
+        logger.exception("Could not update short-link click count")
+        raise HTTPException(
+            status_code=503,
+            detail="O banco de dados do encurtador está indisponível.",
+        ) from error
+    if link is None:
+        raise HTTPException(status_code=404, detail="Link não encontrado.")
+    if not is_valid_short_url(link["original_url"]):
+        logger.error("Stored short link has an invalid destination")
+        raise HTTPException(status_code=410, detail="O destino deste link não é válido.")
+    return RedirectResponse(link["original_url"], status_code=307)

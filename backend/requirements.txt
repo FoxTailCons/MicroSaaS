@@ -1,3 +1,4 @@
 fastapi>=0.115,<1
 uvicorn[standard]>=0.30,<1
 yt-dlp[default]>=2024.12.23
+pymongo[srv]>=4.8,<5

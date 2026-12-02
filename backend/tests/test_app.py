@@ -5,9 +5,35 @@ from pathlib import Path
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
+from pymongo.errors import DuplicateKeyError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import app as backend
+
+
+class FakeShortLinkCollection:
+    def __init__(self) -> None:
+        self.documents: dict[str, dict] = {}
+
+    def insert_one(self, document: dict) -> None:
+        if document["slug"] in self.documents:
+            raise DuplicateKeyError("duplicate slug")
+        self.documents[document["slug"]] = dict(document)
+
+    def find_one(self, query: dict) -> dict | None:
+        return self.documents.get(query["slug"])
+
+    def find_one_and_update(
+        self,
+        query: dict,
+        update: dict,
+        return_document: object,
+    ) -> dict | None:
+        document = self.documents.get(query["slug"])
+        if document is None:
+            return None
+        document["clicks"] += update["$inc"]["clicks"]
+        return dict(document)
 
 
 class YouTubeUrlTests(unittest.TestCase):
@@ -114,6 +140,166 @@ class DownloadApiTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 422)
         run_playlist.assert_not_called()
+
+
+class ShortLinkApiTests(unittest.TestCase):
+    def setUp(self) -> None:
+        backend.shorten_requests.clear()
+        self.collection = FakeShortLinkCollection()
+        self.collection_patch = patch.object(
+            backend,
+            "get_links_collection",
+            return_value=self.collection,
+        )
+        self.collection_patch.start()
+        self.addCleanup(self.collection_patch.stop)
+        self.client = TestClient(backend.app)
+
+    def test_creates_link_returns_contract_and_tracks_redirect_clicks(self) -> None:
+        response = self.client.post(
+            "/api/shorten",
+            json={
+                "url": "https://example.com/a-page",
+                "custom_slug": "my-link",
+                "website_hp": "",
+            },
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(
+            response.json(),
+            {
+                "slug": "my-link",
+                "short_url": "http://testserver/my-link",
+                "original_url": "https://example.com/a-page",
+                "clicks": 0,
+            },
+        )
+
+        stats = self.client.get("/api/stats/my-link")
+        self.assertEqual(stats.status_code, 200)
+        self.assertEqual(
+            set(stats.json()),
+            {"slug", "original_url", "clicks", "created_at"},
+        )
+        self.assertEqual(stats.json()["clicks"], 0)
+        self.assertTrue(stats.json()["created_at"].endswith("+00:00"))
+
+        redirect = self.client.get("/my-link", follow_redirects=False)
+        self.assertEqual(redirect.status_code, 307)
+        self.assertEqual(redirect.headers["location"], "https://example.com/a-page")
+        self.assertEqual(self.client.get("/api/stats/my-link").json()["clicks"], 1)
+
+    def test_rejects_bad_urls_slugs_and_honeypot(self) -> None:
+        for payload in [
+            {"url": "javascript:alert(1)"},
+            {"url": "https://example.com", "custom_slug": "x"},
+            {"url": "https://example.com", "website_hp": "filled"},
+        ]:
+            with self.subTest(payload=payload):
+                response = self.client.post("/api/shorten", json=payload)
+                self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.collection.documents, {})
+
+    def test_duplicate_custom_slug_returns_conflict(self) -> None:
+        self.collection.documents["used"] = {
+            "slug": "used",
+            "original_url": "https://example.com",
+            "clicks": 0,
+        }
+        response = self.client.post(
+            "/api/shorten",
+            json={"url": "https://example.com", "custom_slug": "used"},
+        )
+        self.assertEqual(response.status_code, 409)
+
+    def test_rate_limit_returns_429(self) -> None:
+        with patch.object(backend, "SHORTEN_REQUESTS_PER_IP", 1):
+            first = self.client.post(
+                "/api/shorten",
+                json={"url": "https://example.com", "custom_slug": "first"},
+            )
+            second = self.client.post(
+                "/api/shorten",
+                json={"url": "https://example.com", "custom_slug": "second"},
+            )
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(second.status_code, 429)
+
+    def test_stats_and_redirect_return_not_found_for_unknown_slug(self) -> None:
+        self.assertEqual(self.client.get("/api/stats/missing").status_code, 404)
+        self.assertEqual(
+            self.client.get("/missing", follow_redirects=False).status_code,
+            404,
+        )
+
+
+class ShortLinkConfigurationTests(unittest.TestCase):
+    def test_shortener_reports_missing_mongodb_configuration(self) -> None:
+        client = TestClient(backend.app)
+        with patch.object(backend, "MONGODB_URI", ""), patch.object(
+            backend,
+            "mongo_collection",
+            None,
+        ):
+            response = client.post(
+                "/api/shorten",
+                json={"url": "https://example.com"},
+            )
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("MONGODB_URI", response.json()["detail"])
+
+
+class InstallerApiTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.client = TestClient(backend.app)
+
+    def tearDown(self) -> None:
+        self.temp_dir.cleanup()
+
+    def test_serves_configured_windows_and_android_files(self) -> None:
+        temp_path = Path(self.temp_dir.name)
+        windows_path = temp_path / "installer.exe"
+        android_path = temp_path / "installer.apk"
+        windows_path.write_bytes(b"windows-installer")
+        android_path.write_bytes(b"android-installer")
+
+        with (
+            patch.object(backend, "WINDOWS_INSTALLER_PATH", windows_path),
+            patch.object(backend, "ANDROID_INSTALLER_PATH", android_path),
+            patch.dict("os.environ", {"WINDOWS_INSTALLER_URL": "", "ANDROID_INSTALLER_URL": ""}),
+        ):
+            windows = self.client.get("/api/installers/windows")
+            android = self.client.get("/api/installers/android")
+
+        self.assertEqual(windows.status_code, 200)
+        self.assertEqual(windows.content, b"windows-installer")
+        self.assertIn("BaixadorMP3-Setup.exe", windows.headers["content-disposition"])
+        self.assertEqual(android.status_code, 200)
+        self.assertEqual(android.content, b"android-installer")
+        self.assertIn("BaixadorMP3.apk", android.headers["content-disposition"])
+
+    def test_redirects_to_configured_https_asset_url(self) -> None:
+        with patch.dict(
+            "os.environ",
+            {"WINDOWS_INSTALLER_URL": "https://downloads.example/installer.exe"},
+        ):
+            response = self.client.get(
+                "/api/installers/windows",
+                follow_redirects=False,
+            )
+        self.assertEqual(response.status_code, 307)
+        self.assertEqual(response.headers["location"], "https://downloads.example/installer.exe")
+
+    def test_reports_missing_installer(self) -> None:
+        with patch.object(
+            backend,
+            "ANDROID_INSTALLER_PATH",
+            Path(self.temp_dir.name) / "missing.apk",
+        ), patch.dict("os.environ", {"ANDROID_INSTALLER_URL": ""}):
+            response = self.client.get("/api/installers/android")
+        self.assertEqual(response.status_code, 404)
 
 
 class JobStoreTests(unittest.TestCase):

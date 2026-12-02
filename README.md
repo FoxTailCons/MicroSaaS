@@ -1,28 +1,47 @@
 # Baixador de MP3
 
-Este repositório contém uma interface React estática e uma API Python para
-converter vídeos públicos ou playlists públicas do YouTube em MP3. As playlists
-são processadas faixa a faixa, em sequência. Use apenas conteúdo que você tenha
-autorização para baixar.
+O frontend oferece downloads do aplicativo para Windows (EXE) e Android (APK),
+um encurtador de links e um gerador de QR Codes estáticos. O QR é gerado
+inteiramente no navegador: conteúdo, logotipo e opções visuais não são enviados
+para o backend.
 
-O fluxo online aceita somente YouTube, não recebe cookies, não autentica em
-serviços e não tenta contornar DRM ou paywalls.
+O conversor online não é mais apresentado pelo frontend. O backend FastAPI
+fornece as rotas do encurtador, redirecionamento para links curtos e downloads
+dos instaladores.
 
 ## Executar localmente
 
-### API
+### Backend
 
-Requer Python 3.12+ e FFmpeg instalado e disponível no `PATH`.
+Requer Python 3.12+, MongoDB e FFmpeg instalado e disponível no `PATH` (o
+FFmpeg é usado apenas pelas rotas legadas de conversão).
 
 ```powershell
 cd backend
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt
+$env:MONGODB_URI = "mongodb://localhost:27017"
+$env:DESKTOP_INSTALLER_ROOT = "C:\Users\user\Documents\Baixador de MP3-windows-desktop-installer"
 uvicorn app:app --reload
 ```
 
-### Interface
+O encurtador usa `MONGODB_URI`; `MONGODB_DATABASE` é opcional (padrão
+`baixador_mp3`) e `PUBLIC_BASE_URL` define o domínio dos links curtos. As rotas
+do serviço são:
+
+- `POST /api/shorten`
+- `GET /api/stats/{slug}`
+- `GET /{slug}` (redireciona e incrementa os cliques)
+- `GET /api/installers/windows`
+- `GET /api/installers/android`
+
+Os caminhos locais padrão dos instaladores são `dist\BaixadorMP3-Setup.exe` e
+`android\app\build\outputs\apk\debug\app-debug.apk` dentro do projeto desktop.
+Configure `WINDOWS_INSTALLER_PATH` ou `ANDROID_INSTALLER_PATH` para substituí-los.
+O APK disponível é um build **debug** de aproximadamente 89 MB.
+
+### Frontend
 
 Em outro terminal:
 
@@ -32,44 +51,24 @@ npm install
 npm run dev
 ```
 
-A interface usa `http://localhost:8000` como API local por padrão. Para apontar
-para outra API, copie `.env.example` para `.env.local` e altere
-`VITE_API_BASE_URL`.
+O Vite informa a URL local (normalmente `http://localhost:5173`). Copie
+`frontend/.env.example` para `frontend/.env.local` e configure `VITE_API_URL`
+se o backend estiver em outro endereço. `VITE_WINDOWS_DOWNLOAD_URL` e
+`VITE_ANDROID_DOWNLOAD_URL` são opcionais e substituem as rotas de download da
+API por URLs diretas.
 
-## Publicar
+## Publicar os downloads
 
-### Backend no Render
+Os instaladores têm cerca de 104 MB (EXE) e 89 MB (APK); por isso, não são
+incluídos no repositório nem na imagem Docker. Hospede cada arquivo em
+armazenamento HTTPS e configure `WINDOWS_INSTALLER_URL` e
+`ANDROID_INSTALLER_URL` no ambiente do backend. As rotas de download
+redirecionam para esses endereços.
 
-Crie um Blueprint a partir do repositório, usando `render.yaml`. Configure
-`ALLOWED_ORIGINS` com a origem exata do GitHub Pages, por exemplo
-`https://usuario.github.io`. O Blueprint configura a confiança no proxy do
-Render para obter o IP do cliente; mantenha essa configuração somente quando
-o serviço estiver atrás do proxy da plataforma.
-
-O plano gratuito do Render é para hobby: a instância pode dormir após 15
-minutos sem tráfego, levar cerca de um minuto para acordar, reiniciar e apagar
-arquivos temporários. O serviço limita a uma conversão simultânea, três novas
-conversões por IP a cada 15 minutos, vídeos individuais de até duas horas e
-arquivos de até 200 MB. Cada playlist pode ter até 120 faixas, com duração
-combinada de até 10 horas e até seis horas de processamento sequencial. Cada
-faixa individual pode levar até 30 minutos. Os arquivos concluídos expiram
-após 30 minutos. Como o plano gratuito pode reiniciar a instância a qualquer
-momento e apaga arquivos temporários, playlists longas são processadas como
-melhor esforço e podem perder o progresso; não há retomada automática após
-reinícios. Não use como serviço de produção ou para tráfego público sem
-autenticação e armazenamento apropriados.
-
-### Frontend no GitHub Pages
-
-1. Publique o repositório no GitHub e habilite Pages com a origem **GitHub Actions**.
-2. Em **Settings → Secrets and variables → Actions → Variables**, crie
-   `VITE_API_BASE_URL` com a URL HTTPS do backend do Render.
-3. Ajuste a branch `main` em `.github/workflows/deploy-frontend.yml` se o
-   repositório usar outra branch. O workflow publica a interface em cada push.
-4. No Render, inclua a origem real do site em `ALLOWED_ORIGINS`.
-
-GitHub Pages hospeda somente os arquivos estáticos; o backend precisa continuar
-hospedado separadamente.
+Para publicar no Render, configure `MONGODB_URI`, `WINDOWS_INSTALLER_URL` e
+`ANDROID_INSTALLER_URL` no serviço de API, além de `ALLOWED_ORIGINS`. No build
+do frontend, defina `VITE_API_URL` como a URL do serviço. `PUBLIC_BASE_URL` é
+opcional se o backend já receber a URL pública correta pelo proxy.
 
 ## Verificações
 
