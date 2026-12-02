@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Download, Link2, Moon, QrCode, Sun } from "lucide-react";
+import { Download, Lightbulb, Link2, Moon, QrCode, Sun } from "lucide-react";
 import LinkShortener from "./components/LinkShortener.jsx";
+import MicroSaasHub from "./components/MicroSaasHub.jsx";
 import QrCodeGenerator from "./components/QrCodeGenerator.jsx";
 import SeoFaqSection from "./components/SeoFaqSection.jsx";
 import { API_URL } from "./services/api.js";
@@ -32,6 +33,7 @@ const TABS = [
   { id: "downloads", label: "Downloads", icon: Download },
   { id: "shortener", label: "Encurtador de link", icon: Link2 },
   { id: "qr", label: "Gerador de QR Code", icon: QrCode },
+  { id: "ideas", label: "Ideias SaaS", icon: Lightbulb },
 ];
 
 export default function App() {
@@ -203,6 +205,8 @@ export default function App() {
             <SeoFaqSection />
           </section>
         )}
+
+        {activeTab === "ideas" && <MicroSaasHub />}
       </main>
 
       <footer className="footer">

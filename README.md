@@ -4,6 +4,8 @@ O frontend oferece downloads do aplicativo para Windows (EXE) e Android (APK),
 um encurtador de links e um gerador de QR Codes estáticos. O QR é gerado
 inteiramente no navegador: conteúdo, logotipo e opções visuais não são enviados
 para o backend.
+Também inclui a aba **Ideias SaaS**, com oito propostas em um menu lateral e
+demonstrações locais para testar cada conceito sem enviar dados à API.
 
 O conversor online não é mais apresentado pelo frontend. O backend FastAPI
 fornece as rotas do encurtador, redirecionamento para links curtos e downloads
