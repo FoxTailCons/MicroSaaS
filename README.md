@@ -84,7 +84,7 @@ YT_DLP_COOKIES_PATH=/etc/secrets/cookies.txt
 ### Frontend (.env)
 
 ```env
-VITE_API_URL=http://localhost:8000/api
+VITE_API_URL=http://localhost:8000
 VITE_FRONTEND_URL=http://localhost:5173
 ```
 

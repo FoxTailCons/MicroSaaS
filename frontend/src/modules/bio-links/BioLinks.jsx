@@ -1,19 +1,16 @@
 import React, { useState, useEffect } from "react"
-import { useParams, useNavigate } from "react-router-dom"
 import { Button, Input, Card, Table, TableBody, TableRow, TableCell, Form } from "@/components/ui"
-
-import "./BioLinks.css"
+import { API_URL } from "../../services/api.js"
 
 const BioLinks = () => {
-  const navigate = useNavigate()
-  [bioLinks, setBioLinks] = useState([])
-  [newLink, setNewLink] = useState({
+  const [bioLinks, setBioLinks] = useState([])
+  const [newLink, setNewLink] = useState({
     nickname: "",
     target_url: "",
   })
 
   useEffect(() => {
-    fetch("/api/bio-links")
+    fetch(`${API_URL}/api/bio-links/`)
       .then((res) => res.json())
       .then(setBioLinks)
       .catch(console.error)
@@ -21,7 +18,7 @@ const BioLinks = () => {
 
   const createLink = async (e) => {
     e.preventDefault()
-    await fetch("/api/bio-links", {
+    await fetch(`${API_URL}/api/bio-links/`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(newLink),
@@ -30,7 +27,7 @@ const BioLinks = () => {
       nickname: "",
       target_url: "",
     })
-    fetch("/api/bio-links").then(() => setBioLinks(prev => [...prev]))
+    fetch(`${API_URL}/api/bio-links/`).then(() => setBioLinks(prev => [...prev]))
   }
 
   return (

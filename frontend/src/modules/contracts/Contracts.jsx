@@ -1,13 +1,10 @@
 import React, { useState, useEffect } from "react"
-import { useParams, useNavigate } from "react-router-dom"
-import { Button, Input, Card, Table, TableBody, TableRow, TableCell, Form } from "@/components/ui"
-
-import "./Contracts.css"
+import { Input, Select, Card, Table, TableBody, TableRow, TableCell, Form } from "@/components/ui"
+import { API_URL } from "../../services/api.js"
 
 const Contracts = () => {
-  const navigate = useNavigate()
-  [contracts, setContracts] = useState([])
-  [newContract, setNewContract] = useState({
+  const [contracts, setContracts] = useState([])
+  const [newContract, setNewContract] = useState({
     title: "",
     client: "",
     value: 0,
@@ -15,7 +12,7 @@ const Contracts = () => {
   })
 
   useEffect(() => {
-    fetch("/api/contracts")
+    fetch(`${API_URL}/api/contracts/`)
       .then((res) => res.json())
       .then(setContracts)
       .catch(console.error)
@@ -23,7 +20,7 @@ const Contracts = () => {
 
   const createContract = async (e) => {
     e.preventDefault()
-    await fetch("/api/contracts", {
+    await fetch(`${API_URL}/api/contracts/`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(newContract),
@@ -34,7 +31,7 @@ const Contracts = () => {
       value: 0,
       status: "draft",
     })
-    fetch("/api/contracts").then(() => setContracts(prev => [...prev]))
+    fetch(`${API_URL}/api/contracts/`).then(() => setContracts(prev => [...prev]))
   }
 
   return (

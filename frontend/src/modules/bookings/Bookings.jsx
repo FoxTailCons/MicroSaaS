@@ -1,11 +1,8 @@
 import React, { useState, useEffect } from "react"
-import { useParams, useNavigate } from "react-router-dom"
 import { Button, Input, Select, Option, Card, Table, TableBody, TableRow, TableCell, Form } from "@/components/ui"
-
-import "./Bookings.css"
+import { API_URL } from "../../services/api.js"
 
 const Bookings = () => {
-  const navigate = useNavigate()
   const [services, setServices] = useState([])
   const [bookings, setBookings] = useState([])
   const [newService, setNewService] = useState({
@@ -22,11 +19,11 @@ const Bookings = () => {
   })
 
   useEffect(() => {
-    fetch("/api/bookings/services")
+    fetch(`${API_URL}/api/bookings/services`)
       .then((res) => res.json())
       .then(setServices)
       .catch(console.error)
-    fetch("/api/bookings/today")
+    fetch(`${API_URL}/api/bookings/today`)
       .then((res) => res.json())
       .then(setBookings)
       .catch(console.error)
@@ -34,18 +31,18 @@ const Bookings = () => {
 
   const createService = async (e) => {
     e.preventDefault()
-    await fetch("/api/bookings/services", {
+    await fetch(`${API_URL}/api/bookings/services`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(newService),
     })
     setNewService({ name: "", duration: 60, price: 0, day: "" })
-    fetch("/api/bookings/services").then(() => setServices(prev => [...prev]))
+    fetch(`${API_URL}/api/bookings/services`).then(() => setServices(prev => [...prev]))
   }
 
   const createBooking = async (e) => {
     e.preventDefault()
-    await fetch("/api/bookings/bookings", {
+    await fetch(`${API_URL}/api/bookings/bookings`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(newBooking),
@@ -56,7 +53,7 @@ const Bookings = () => {
       client_whatsapp: "",
       date: "",
     })
-    fetch("/api/bookings/today").then(() => setBookings(prev => [...prev]))
+    fetch(`${API_URL}/api/bookings/today`).then(() => setBookings(prev => [...prev]))
   }
 
   return (
@@ -127,7 +124,7 @@ const Bookings = () => {
                   <TableCell>{service.name}</TableCell>
                   <TableCell>{service.duration_minutes} min</TableCell>
                   <TableCell>R$ {service.price.toFixed(2)}</TableCell>
-                  <TableCell>{service.day_of_week || "Todos os dias"</TableCell>
+                  <TableCell>{service.day_of_week || "Todos os dias"}</TableCell>
                   <TableCell>
                     <button
                       className="text-sm text-red-600 hover:underline"

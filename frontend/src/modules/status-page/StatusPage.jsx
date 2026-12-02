@@ -1,13 +1,10 @@
 import React, { useState, useEffect } from "react"
-import { useParams, useNavigate } from "react-router-dom"
-import { Button, Input, Card, Table, TableBody, TableRow, TableCell, Form } from "@/components/ui"
-
-import "./StatusPage.css"
+import { Input, Select, Card, Table, TableBody, TableRow, TableCell, Form } from "@/components/ui"
+import { API_URL } from "../../services/api.js"
 
 const StatusPage = () => {
-  const navigate = useNavigate()
-  [pages, setPages] = useState([])
-  [newPage, setNewPage] = useState({
+  const [pages, setPages] = useState([])
+  const [newPage, setNewPage] = useState({
     name: "",
     slug: "",
     status: "online",
@@ -15,7 +12,7 @@ const StatusPage = () => {
   })
 
   useEffect(() => {
-    fetch("/api/status-page")
+    fetch(`${API_URL}/api/status-page/`)
       .then((res) => res.json())
       .then(setPages)
       .catch(console.error)
@@ -23,7 +20,7 @@ const StatusPage = () => {
 
   const createPage = async (e) => {
     e.preventDefault()
-    await fetch("/api/status-page", {
+    await fetch(`${API_URL}/api/status-page/`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(newPage),
@@ -34,7 +31,7 @@ const StatusPage = () => {
       status: "online",
       content: "",
     })
-    fetch("/api/status-page").then(() => setPages(prev => [...prev]))
+    fetch(`${API_URL}/api/status-page/`).then(() => setPages(prev => [...prev]))
   }
 
   return (

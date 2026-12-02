@@ -1,0 +1,78 @@
+[  165138ms] [ERROR] Access to fetch at 'http://localhost:8000/api/bookings/services' from origin 'http://127.0.0.1:4173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource. @ http://127.0.0.1:4173/bookings:1
+[  165139ms] [ERROR] Failed to load resource: net::ERR_FAILED @ http://localhost:8000/api/bookings/services:1
+[  165139ms] [ERROR] TypeError: Failed to fetch
+    at http://127.0.0.1:4173/src/modules/bookings/Bookings.jsx:23:5
+    at Object.react_stack_bottom_frame (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:20315:20)
+    at runWithFiberInDEV (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:1131:72)
+    at commitHookEffectListMount (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:9771:163)
+    at commitHookPassiveMountEffects (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:9825:60)
+    at commitPassiveMountOnFiber (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:12029:29)
+    at recursivelyTraversePassiveMountEffects (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:11997:61)
+    at commitPassiveMountOnFiber (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:12205:13)
+    at recursivelyTraversePassiveMountEffects (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:11997:61)
+    at commitPassiveMountOnFiber (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:12022:13) @ :1
+[  165139ms] [ERROR] Access to fetch at 'http://localhost:8000/api/bookings/today' from origin 'http://127.0.0.1:4173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource. @ http://127.0.0.1:4173/bookings:1
+[  165139ms] [ERROR] Failed to load resource: net::ERR_FAILED @ http://localhost:8000/api/bookings/today:1
+[  165139ms] [ERROR] TypeError: Failed to fetch
+    at http://127.0.0.1:4173/src/modules/bookings/Bookings.jsx:24:5
+    at Object.react_stack_bottom_frame (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:20315:20)
+    at runWithFiberInDEV (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:1131:72)
+    at commitHookEffectListMount (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:9771:163)
+    at commitHookPassiveMountEffects (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:9825:60)
+    at commitPassiveMountOnFiber (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:12029:29)
+    at recursivelyTraversePassiveMountEffects (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:11997:61)
+    at commitPassiveMountOnFiber (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:12205:13)
+    at recursivelyTraversePassiveMountEffects (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:11997:61)
+    at commitPassiveMountOnFiber (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:12022:13) @ :1
+[  216901ms] [ERROR] Access to fetch at 'http://localhost:8000/api/bookings/services' from origin 'http://127.0.0.1:4173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource. @ http://127.0.0.1:4173/bookings:1
+[  216901ms] [ERROR] Failed to load resource: net::ERR_FAILED @ http://localhost:8000/api/bookings/services:1
+[  216901ms] [ERROR] TypeError: Failed to fetch
+    at http://127.0.0.1:4173/src/modules/bookings/Bookings.jsx:23:5
+    at Object.react_stack_bottom_frame (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:20315:20)
+    at runWithFiberInDEV (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:1131:72)
+    at commitHookEffectListMount (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:9771:163)
+    at commitHookPassiveMountEffects (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:9825:60)
+    at commitPassiveMountOnFiber (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:12029:29)
+    at recursivelyTraversePassiveMountEffects (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:11997:61)
+    at commitPassiveMountOnFiber (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:12205:13)
+    at recursivelyTraversePassiveMountEffects (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:11997:61)
+    at commitPassiveMountOnFiber (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:12022:13) @ :1
+[  216903ms] [ERROR] Access to fetch at 'http://localhost:8000/api/bookings/today' from origin 'http://127.0.0.1:4173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource. @ http://127.0.0.1:4173/bookings:1
+[  216903ms] [ERROR] Failed to load resource: net::ERR_FAILED @ http://localhost:8000/api/bookings/today:1
+[  216903ms] [ERROR] TypeError: Failed to fetch
+    at http://127.0.0.1:4173/src/modules/bookings/Bookings.jsx:24:5
+    at Object.react_stack_bottom_frame (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:20315:20)
+    at runWithFiberInDEV (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:1131:72)
+    at commitHookEffectListMount (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:9771:163)
+    at commitHookPassiveMountEffects (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:9825:60)
+    at commitPassiveMountOnFiber (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:12029:29)
+    at recursivelyTraversePassiveMountEffects (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:11997:61)
+    at commitPassiveMountOnFiber (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:12205:13)
+    at recursivelyTraversePassiveMountEffects (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:11997:61)
+    at commitPassiveMountOnFiber (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:12022:13) @ :1
+[  219362ms] [ERROR] Access to fetch at 'http://localhost:8000/api/proposals/' from origin 'http://127.0.0.1:4173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource. @ http://127.0.0.1:4173/proposals:1
+[  219362ms] [ERROR] Failed to load resource: net::ERR_FAILED @ http://localhost:8000/api/proposals/:1
+[  219362ms] [ERROR] TypeError: Failed to fetch
+    at http://127.0.0.1:4173/src/modules/proposals/Proposals.jsx:16:5
+    at Object.react_stack_bottom_frame (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:20315:20)
+    at runWithFiberInDEV (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:1131:72)
+    at commitHookEffectListMount (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:9771:163)
+    at commitHookPassiveMountEffects (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:9825:60)
+    at commitPassiveMountOnFiber (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:12029:29)
+    at recursivelyTraversePassiveMountEffects (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:11997:61)
+    at commitPassiveMountOnFiber (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:12205:13)
+    at recursivelyTraversePassiveMountEffects (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:11997:61)
+    at commitPassiveMountOnFiber (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:12022:13) @ :1
+[  219886ms] [ERROR] Access to fetch at 'http://localhost:8000/api/bio-links/' from origin 'http://127.0.0.1:4173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource. @ http://127.0.0.1:4173/bio-links:1
+[  219887ms] [ERROR] Failed to load resource: net::ERR_FAILED @ http://localhost:8000/api/bio-links/:1
+[  219887ms] [ERROR] TypeError: Failed to fetch
+    at http://127.0.0.1:4173/src/modules/bio-links/BioLinks.jsx:14:5
+    at Object.react_stack_bottom_frame (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:20315:20)
+    at runWithFiberInDEV (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:1131:72)
+    at commitHookEffectListMount (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:9771:163)
+    at commitHookPassiveMountEffects (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:9825:60)
+    at commitPassiveMountOnFiber (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:12029:29)
+    at recursivelyTraversePassiveMountEffects (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:11997:61)
+    at commitPassiveMountOnFiber (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:12205:13)
+    at recursivelyTraversePassiveMountEffects (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:11997:61)
+    at commitPassiveMountOnFiber (http://127.0.0.1:4173/node_modules/.vite/deps/react-dom_client.js?v=feef7824:12022:13) @ :1

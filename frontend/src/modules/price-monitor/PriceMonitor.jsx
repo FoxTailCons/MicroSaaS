@@ -1,13 +1,10 @@
 import React, { useState, useEffect } from "react"
-import { useParams, useNavigate } from "react-router-dom"
-import { Button, Input, Card, Table, TableBody, TableRow, TableCell, Form } from "@/components/ui"
-
-import "./PriceMonitor.css"
+import { Input, Card, Table, TableBody, TableRow, TableCell, Form } from "@/components/ui"
+import { API_URL } from "../../services/api.js"
 
 const PriceMonitor = () => {
-  const navigate = useNavigate()
-  [priceMonitors, setPriceMonitors] = useState([])
-  [newMonitor, setNewMonitor] = useState({
+  const [priceMonitors, setPriceMonitors] = useState([])
+  const [newMonitor, setNewMonitor] = useState({
     name: "",
     url: "",
     target_price: 0,
@@ -15,7 +12,7 @@ const PriceMonitor = () => {
   })
 
   useEffect(() => {
-    fetch("/api/price-monitor")
+    fetch(`${API_URL}/api/price-monitor/`)
       .then((res) => res.json())
       .then(setPriceMonitors)
       .catch(console.error)
@@ -23,7 +20,7 @@ const PriceMonitor = () => {
 
   const createMonitor = async (e) => {
     e.preventDefault()
-    await fetch("/api/price-monitor", {
+    await fetch(`${API_URL}/api/price-monitor/`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(newMonitor),
@@ -34,7 +31,7 @@ const PriceMonitor = () => {
       target_price: 0,
       current_price: 0,
     })
-    fetch("/api/price-monitor").then(() => setPriceMonitors(prev => [...prev]))
+    fetch(`${API_URL}/api/price-monitor/`).then(() => setPriceMonitors(prev => [...prev]))
   }
 
   return (
@@ -76,7 +73,7 @@ const PriceMonitor = () => {
             <Input
               type="number"
               value={newMonitor.current_price}
-              onChange={(e) => setNewMonitor({ ...newMonitor, current_price: parseFloat(e.target.value) }))
+              onChange={(e) => setNewMonitor({ ...newMonitor, current_price: parseFloat(e.target.value) })}
               min={0}
               step={10}
             />

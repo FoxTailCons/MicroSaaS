@@ -1,13 +1,10 @@
 import React, { useState, useEffect } from "react"
-import { useParams, useNavigate } from "react-router-dom"
-import { Button, Input, Card, Table, TableBody, TableRow, TableCell, Form } from "@/components/ui"
-
-import "./SheetCleaner.css"
+import { Input, Card, Table, TableBody, TableRow, TableCell, Form } from "@/components/ui"
+import { API_URL } from "../../services/api.js"
 
 const SheetCleaner = () => {
-  const navigate = useNavigate()
-  [sheets, setSheets] = useState([])
-  [newSheet, setNewSheet] = useState({
+  const [sheets, setSheets] = useState([])
+  const [newSheet, setNewSheet] = useState({
     name: "",
     rows: 0,
     cols: 0,
@@ -15,7 +12,7 @@ const SheetCleaner = () => {
   })
 
   useEffect(() => {
-    fetch("/api/sheet-cleaner")
+    fetch(`${API_URL}/api/sheet-cleaner/`)
       .then((res) => res.json())
       .then(setSheets)
       .catch(console.error)
@@ -23,7 +20,7 @@ const SheetCleaner = () => {
 
   const createSheet = async (e) => {
     e.preventDefault()
-    await fetch("/api/sheet-cleaner", {
+    await fetch(`${API_URL}/api/sheet-cleaner/`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(newSheet),
@@ -34,7 +31,7 @@ const SheetCleaner = () => {
       cols: 0,
       cells: JSON.stringify({}),
     })
-    fetch("/api/sheet-cleaner").then(() => setSheets(prev => [...prev]))
+    fetch(`${API_URL}/api/sheet-cleaner/`).then(() => setSheets(prev => [...prev]))
   }
 
   return (

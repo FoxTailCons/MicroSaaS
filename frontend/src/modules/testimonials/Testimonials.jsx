@@ -1,13 +1,10 @@
 import React, { useState, useEffect } from "react"
-import { useParams, useNavigate } from "react-router-dom"
-import { Button, Input, Card, Table, TableBody, TableRow, TableCell, Form } from "@/components/ui"
-
-import "./Testimonials.css"
+import { Input, Select, Card, Table, TableBody, TableRow, TableCell, Form } from "@/components/ui"
+import { API_URL } from "../../services/api.js"
 
 const Testimonials = () => {
-  const navigate = useNavigate()
-  [testimonials, setTestimonials] = useState([])
-  [newTestimonial, setNewTestimonial] = useState({
+  const [testimonials, setTestimonials] = useState([])
+  const [newTestimonial, setNewTestimonial] = useState({
     name: "",
     role: "",
     text: "",
@@ -15,7 +12,7 @@ const Testimonials = () => {
   })
 
   useEffect(() => {
-    fetch("/api/testimonials")
+    fetch(`${API_URL}/api/testimonials/`)
       .then((res) => res.json())
       .then(setTestimonials)
       .catch(console.error)
@@ -23,7 +20,7 @@ const Testimonials = () => {
 
   const createTestimonial = async (e) => {
     e.preventDefault()
-    await fetch("/api/testimonials", {
+    await fetch(`${API_URL}/api/testimonials/`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(newTestimonial),
@@ -34,7 +31,7 @@ const Testimonials = () => {
       text: "",
       rating: 5,
     })
-    fetch("/api/testimonials").then(() => setTestimonials(prev => [...prev]))
+    fetch(`${API_URL}/api/testimonials/`).then(() => setTestimonials(prev => [...prev]))
   }
 
   return (

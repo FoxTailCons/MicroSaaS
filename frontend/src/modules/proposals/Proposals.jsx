@@ -1,11 +1,8 @@
 import React, { useState, useEffect } from "react"
-import { useParams, useNavigate } from "react-router-dom"
 import { Button, Input, Select, Option, Card, Table, TableBody, TableRow, TableCell, Form } from "@/components/ui"
-
-import "./Proposals.css"
+import { API_URL } from "../../services/api.js"
 
 const Proposals = () => {
-  const navigate = useNavigate()
   const [proposals, setProposals] = useState([])
   const [newProposal, setNewProposal] = useState({
     title: "",
@@ -15,7 +12,7 @@ const Proposals = () => {
   })
 
   useEffect(() => {
-    fetch("/api/proposals")
+    fetch(`${API_URL}/api/proposals/`)
       .then((res) => res.json())
       .then(setProposals)
       .catch(console.error)
@@ -23,7 +20,7 @@ const Proposals = () => {
 
   const createProposal = async (e) => {
     e.preventDefault()
-    await fetch("/api/proposals", {
+    await fetch(`${API_URL}/api/proposals/`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(newProposal),
@@ -34,7 +31,7 @@ const Proposals = () => {
       value: 0,
       status: "pending",
     })
-    fetch("/api/proposals").then(() => setProposals(prev => [...prev]))
+    fetch(`${API_URL}/api/proposals/`).then(() => setProposals(prev => [...prev]))
   }
 
   return (

@@ -12,7 +12,7 @@ services:
         sync: false
       - key: MONGODB_DATABASE
         value: baixador_mp3
-      - key: ALLOWED_ORIGINS
+      - key: FRONTEND_URL
         fromService:
           type: web
           name: baixador-mp3-frontend
