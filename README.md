@@ -70,6 +70,15 @@ Para publicar no Render, configure `MONGODB_URI`, `WINDOWS_INSTALLER_URL` e
 do frontend, defina `VITE_API_URL` como a URL do serviço. `PUBLIC_BASE_URL` é
 opcional se o backend já receber a URL pública correta pelo proxy.
 
+No GitHub, em **Settings → Pages → Build and deployment**, selecione **GitHub
+Actions** como a fonte de publicação. Se estiver selecionada a branch `main`,
+GitHub Pages renderiza o `README.md` como uma página Jekyll em vez de servir
+`frontend/dist`. Em **Settings → Secrets and variables → Actions → Variables**,
+crie `VITE_API_URL` com a URL HTTPS do backend. O workflow também aceita o nome
+antigo `VITE_API_BASE_URL`. Um smoke test no workflow verifica se a página
+publicada contém a raiz React e falha com uma instrução clara se Pages servir
+outro conteúdo.
+
 ## Verificações
 
 ```powershell
