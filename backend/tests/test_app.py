@@ -288,7 +288,13 @@ class InstallerApiTests(unittest.TestCase):
         with (
             patch.object(backend, "WINDOWS_INSTALLER_PATH", windows_path),
             patch.object(backend, "ANDROID_INSTALLER_PATH", android_path),
-            patch.dict("os.environ", {"WINDOWS_INSTALLER_URL": "", "ANDROID_INSTALLER_URL": ""}),
+            patch.dict(
+                "os.environ",
+                {
+                    "WINDOWS_INSTALLER_URL": "https://downloads.example/installer.exe",
+                    "ANDROID_INSTALLER_URL": "https://downloads.example/installer.apk",
+                },
+            ),
         ):
             windows = self.client.get("/api/installers/windows")
             android = self.client.get("/api/installers/android")
@@ -301,9 +307,9 @@ class InstallerApiTests(unittest.TestCase):
         self.assertIn("BaixadorMP3.apk", android.headers["content-disposition"])
 
     def test_redirects_to_configured_https_asset_url(self) -> None:
-        with patch.dict(
-            "os.environ",
-            {"WINDOWS_INSTALLER_URL": "https://downloads.example/installer.exe"},
+        missing_path = Path(self.temp_dir.name) / "missing.exe"
+        with patch.object(backend, "WINDOWS_INSTALLER_PATH", missing_path), patch.dict(
+            "os.environ", {"WINDOWS_INSTALLER_URL": "https://downloads.example/installer.exe"}
         ):
             response = self.client.get(
                 "/api/installers/windows",
@@ -347,7 +353,9 @@ class InstallerApiTests(unittest.TestCase):
         with patch.dict("os.environ", {"WINDOWS_INSTALLER_URL": shared_url}), patch(
             "app.urlopen",
             side_effect=[page_response, file_response],
-        ) as open_url:
+        ) as open_url, patch.object(
+            backend, "WINDOWS_INSTALLER_PATH", Path(self.temp_dir.name) / "missing.exe"
+        ):
             response = self.client.get("/api/installers/windows")
 
         self.assertEqual(response.status_code, 200)
@@ -381,8 +389,9 @@ class InstallerApiTests(unittest.TestCase):
 
         shared_url = "https://drive.google.com/file/d/drive-file-id/view"
         with patch.dict("os.environ", {"ANDROID_INSTALLER_URL": shared_url}), patch(
-            "app.urlopen",
-            return_value=FakeUpstream(),
+            "app.urlopen", return_value=FakeUpstream()
+        ), patch.object(
+            backend, "ANDROID_INSTALLER_PATH", Path(self.temp_dir.name) / "missing.apk"
         ):
             response = self.client.get("/api/installers/android")
 

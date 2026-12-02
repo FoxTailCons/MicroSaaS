@@ -17,10 +17,10 @@ services:
           type: web
           name: baixador-mp3-frontend
           envVarKey: RENDER_EXTERNAL_URL
-      - key: WINDOWS_INSTALLER_URL
-        value: https://drive.google.com/file/d/1AR9T4ptoVkNYZWQWC_NGjsH1AALSI35c/view?usp=drive_link
-      - key: ANDROID_INSTALLER_URL
-        value: https://drive.google.com/file/d/1kl7gtmSDu0p_WH6Fn0pyz72aG7-LEsnq/view?usp=drive_link
+      - key: WINDOWS_INSTALLER_PATH
+        value: /app/installers/BaixadorMP3-Setup.exe
+      - key: ANDROID_INSTALLER_PATH
+        value: /app/installers/BaixadorMP3.apk
   - type: web
     name: baixador-mp3-frontend
     runtime: static

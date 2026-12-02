@@ -1042,6 +1042,14 @@ def installer_response(
     media_type: str,
     redirect_url_env: str,
 ) -> Response:
+    if installer_path.is_file():
+        return FileResponse(
+            installer_path,
+            media_type=media_type,
+            filename=filename,
+            headers={"Cache-Control": "public, max-age=3600"},
+        )
+
     redirect_url = os.environ.get(redirect_url_env, "").strip()
     if redirect_url:
         try:
@@ -1059,18 +1067,10 @@ def installer_response(
             return _stream_drive_installer(redirect_url, filename, media_type)
         return RedirectResponse(redirect_url, status_code=307)
 
-    if not installer_path.is_file():
-        logger.error("Configured installer file is unavailable: %s", installer_path)
-        raise HTTPException(
-            status_code=404,
-            detail=f"O instalador {filename} não está disponível no servidor.",
-        )
-
-    return FileResponse(
-        installer_path,
-        media_type=media_type,
-        filename=filename,
-        headers={"Cache-Control": "public, max-age=3600"},
+    logger.error("Configured installer file is unavailable: %s", installer_path)
+    raise HTTPException(
+        status_code=404,
+        detail=f"O instalador {filename} não está disponível no servidor.",
     )
 
 

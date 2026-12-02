@@ -36,10 +36,10 @@ do serviço são:
 - `GET /api/installers/windows`
 - `GET /api/installers/android`
 
-Os caminhos locais padrão dos instaladores são `dist\BaixadorMP3-Setup.exe` e
-`android\app\build\outputs\apk\debug\app-debug.apk` dentro do projeto desktop.
-Configure `WINDOWS_INSTALLER_PATH` ou `ANDROID_INSTALLER_PATH` para substituí-los.
-O APK disponível é um build **debug** de aproximadamente 89 MB.
+Em execução local, os caminhos padrão apontam para os artefatos do projeto
+desktop. No Render, os arquivos ficam em `backend\installers\` e são incluídos
+na imagem Docker. O APK disponível é um build **debug** de aproximadamente
+89 MB.
 
 ### Frontend
 
@@ -59,15 +59,13 @@ API por URLs diretas.
 
 ## Publicar os downloads
 
-Os instaladores têm cerca de 104 MB (EXE) e 89 MB (APK); por isso, não são
-incluídos no repositório nem na imagem Docker. Hospede cada arquivo em
-armazenamento HTTPS e configure `WINDOWS_INSTALLER_URL` e
-`ANDROID_INSTALLER_URL` no ambiente do backend. Para links compartilhados do
-Google Drive (`https://drive.google.com/file/d/ID/view`), a API processa a
-confirmação e transmite o arquivo como anexo do próprio site. Para outras URLs
-HTTPS, a API redireciona diretamente. Os arquivos precisam estar acessíveis
-publicamente no Drive; o tráfego passa pela API e conta para os limites de
-banda do Render.
+Os instaladores (aproximadamente 104 MB para o EXE e 89 MB para o APK) são
+servidos como anexos pelas rotas `/api/installers/windows` e
+`/api/installers/android`. Os binários são versionados com Git LFS porque o
+EXE ultrapassa o limite de 100 MB por arquivo do GitHub. Antes de publicar,
+instale Git LFS (`git lfs install`) e confirme que os objetos LFS foram enviados
+junto com o commit; a imagem Docker copia `backend\installers\` para
+`/app/installers`. Assim, o download não depende dos links ou da cota do Drive.
 
 O frontend também oferece um botão de tema escuro no cabeçalho. Na primeira
 visita, segue a preferência do sistema operacional e depois lembra a escolha
@@ -75,8 +73,8 @@ no navegador.
 
 O `render.yaml` publica o frontend como Static Site e a API como Web Service,
 ligando automaticamente `VITE_API_URL` e `ALLOWED_ORIGINS` às URLs públicas de
-cada serviço. Os links públicos do Drive já estão no Blueprint; ao sincronizá-lo
-no Render, informe `MONGODB_URI`. Em plano gratuito, a API pode dormir após
+cada serviço. Ao sincronizar o Blueprint no Render, informe `MONGODB_URI`.
+Em plano gratuito, a API pode dormir após
 inatividade; o frontend estático continua disponível, mas as primeiras
 chamadas podem aguardar o backend iniciar.
 

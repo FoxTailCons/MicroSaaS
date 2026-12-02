@@ -1,0 +1,2 @@
+backend/installers/*.exe filter=lfs diff=lfs merge=lfs -text
+backend/installers/*.apk filter=lfs diff=lfs merge=lfs -text

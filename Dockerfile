@@ -17,6 +17,14 @@ WORKDIR /app
 COPY backend/requirements.txt /app/requirements.txt
 RUN pip install --no-cache-dir -r /app/requirements.txt
 COPY backend/app.py /app/app.py
+COPY backend/installers/ /app/installers/
+RUN if [ "$(wc -c < /app/installers/BaixadorMP3-Setup.exe)" -le 1000000 ] \
+    || [ "$(head -c 2 /app/installers/BaixadorMP3-Setup.exe)" != "MZ" ] \
+    || [ "$(wc -c < /app/installers/BaixadorMP3.apk)" -le 1000000 ] \
+    || [ "$(head -c 2 /app/installers/BaixadorMP3.apk)" != "PK" ]; then \
+    echo "Installer files are missing or Git LFS pointers were not hydrated"; \
+    exit 1; \
+    fi
 
 EXPOSE 8000
 CMD ["sh", "-c", "uvicorn app:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips=\"${TRUSTED_PROXY_ALLOWLIST:-127.0.0.1}\""]
