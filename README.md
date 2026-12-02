@@ -65,10 +65,12 @@ armazenamento HTTPS e configure `WINDOWS_INSTALLER_URL` e
 `ANDROID_INSTALLER_URL` no ambiente do backend. As rotas de download
 redirecionam para esses endereços.
 
-Para publicar no Render, configure `MONGODB_URI`, `WINDOWS_INSTALLER_URL` e
-`ANDROID_INSTALLER_URL` no serviço de API, além de `ALLOWED_ORIGINS`. No build
-do frontend, defina `VITE_API_URL` como a URL do serviço. `PUBLIC_BASE_URL` é
-opcional se o backend já receber a URL pública correta pelo proxy.
+O `render.yaml` publica o frontend como Static Site e a API como Web Service,
+ligando automaticamente `VITE_API_URL` e `ALLOWED_ORIGINS` às URLs públicas de
+cada serviço. Ao sincronizar o Blueprint no Render, informe `MONGODB_URI`,
+`WINDOWS_INSTALLER_URL` e `ANDROID_INSTALLER_URL`. Em plano gratuito, a API
+pode dormir após inatividade; o frontend estático continua disponível, mas as
+primeiras chamadas podem aguardar o backend iniciar.
 
 No GitHub, em **Settings → Pages → Build and deployment**, selecione **GitHub
 Actions** como a fonte de publicação. Se estiver selecionada a branch `main`,
