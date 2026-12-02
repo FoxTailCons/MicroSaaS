@@ -123,11 +123,17 @@ body {
 }
 
 .theme-toggle {
-  min-height: 2.6rem;
+  width: 2.75rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
   flex: none;
   border-color: var(--color-rule);
   background: var(--color-paper);
-  padding-inline: var(--space-sm);
+  padding: 0;
+}
+
+.theme-toggle span {
+  display: none;
 }
 
 .tools-main {
@@ -843,15 +849,7 @@ body {
   .theme-toggle {
     order: 2;
     position: static;
-    width: 2.75rem;
-    min-width: 2.75rem;
-    min-height: 2.75rem;
-    padding: 0;
     font-size: var(--text-xs);
-  }
-
-  .theme-toggle span {
-    display: none;
   }
 
   .nav-button {
