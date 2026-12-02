@@ -40,13 +40,19 @@ SHORTEN_RATE_WINDOW_SECONDS = 60
 
 MONGODB_URI = os.environ.get("MONGODB_URI", "").strip()
 MONGODB_DATABASE = os.environ.get("MONGODB_DATABASE", "baixador_mp3")
+APP_FILE = Path(__file__).resolve()
+
+
+def _default_desktop_installer_root(app_file: Path) -> Path:
+    if len(app_file.parents) > 2:
+        return app_file.parents[2] / "Baixador de MP3-windows-desktop-installer"
+    return app_file.parent / "installers"
+
+
 DESKTOP_INSTALLER_ROOT = Path(
     os.environ.get(
         "DESKTOP_INSTALLER_ROOT",
-        str(
-            Path(__file__).resolve().parents[2]
-            / "Baixador de MP3-windows-desktop-installer"
-        ),
+        str(_default_desktop_installer_root(APP_FILE)),
     )
 )
 WINDOWS_INSTALLER_PATH = Path(

@@ -11,6 +11,26 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import app as backend
 
 
+class InstallerRootTests(unittest.TestCase):
+    def test_uses_app_installers_directory_when_running_in_container(self) -> None:
+        self.assertEqual(
+            backend._default_desktop_installer_root(Path("/app/app.py")),
+            Path("/app/installers"),
+        )
+
+    def test_preserves_sibling_installer_directory_for_local_project(self) -> None:
+        app_file = Path(
+            "C:/Users/test/Documents/Baixador de MP3/backend/app.py"
+        )
+        self.assertEqual(
+            backend._default_desktop_installer_root(app_file),
+            Path(
+                "C:/Users/test/Documents/"
+                "Baixador de MP3-windows-desktop-installer"
+            ),
+        )
+
+
 class FakeShortLinkCollection:
     def __init__(self) -> None:
         self.documents: dict[str, dict] = {}
