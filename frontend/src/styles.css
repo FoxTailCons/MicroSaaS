@@ -416,6 +416,37 @@ body {
   margin-block-start: var(--space-sm);
 }
 
+.video-converter {
+  width: min(100%, 42rem);
+}
+
+.video-converter input[type="file"] {
+  width: 100%;
+  min-width: 0;
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
+}
+
+.video-converter input[type="file"]::file-selector-button {
+  min-height: 2.5rem;
+  margin-inline-end: var(--space-sm);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-part);
+  background: var(--color-paper-2);
+  padding-inline: var(--space-sm);
+  color: var(--color-ink);
+  cursor: pointer;
+  font: inherit;
+}
+
+.video-download {
+  margin-block-start: var(--space-md);
+}
+
+.video-privacy {
+  margin-block-start: var(--space-lg);
+}
+
 .hidden {
   display: none !important;
 }

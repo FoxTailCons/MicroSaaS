@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Download, Lightbulb, Link2, Moon, QrCode, Sun } from "lucide-react";
+import { Download, Film, Lightbulb, Link2, Moon, QrCode, Sun } from "lucide-react";
 import LinkShortener from "./components/LinkShortener.jsx";
 import MicroSaasHub from "./components/MicroSaasHub.jsx";
 import QrCodeGenerator from "./components/QrCodeGenerator.jsx";
 import SeoFaqSection from "./components/SeoFaqSection.jsx";
+import VideoConverter from "./components/VideoConverter.jsx";
 import { API_URL } from "./services/api.js";
 
 const windowsDownloadUrl =
@@ -33,6 +34,7 @@ const TABS = [
   { id: "downloads", label: "Downloads", icon: Download },
   { id: "shortener", label: "Encurtador de link", icon: Link2 },
   { id: "qr", label: "Gerador de QR Code", icon: QrCode },
+  { id: "video", label: "Conversor de vídeo", icon: Film },
   { id: "ideas", label: "Ideias SaaS", icon: Lightbulb },
 ];
 
@@ -154,6 +156,17 @@ export default function App() {
               <div className="tool-cards">
                 <button
                   className="tool-card"
+                  onClick={() => setActiveTab("video")}
+                  type="button"
+                >
+                  <Film aria-hidden="true" size={21} />
+                  <span>
+                    <strong>Conversor de vídeo</strong>
+                    <small>Converta vídeos para GIF, MP4, WebM ou áudio.</small>
+                  </span>
+                </button>
+                <button
+                  className="tool-card"
                   onClick={() => setActiveTab("shortener")}
                   type="button"
                 >
@@ -203,6 +216,19 @@ export default function App() {
             </div>
             <QrCodeGenerator initialValue={qrInitialValue} />
             <SeoFaqSection />
+          </section>
+        )}
+
+        {activeTab === "video" && (
+          <section className="tool-page" aria-labelledby="video-title">
+            <div className="page-intro">
+              <p className="eyebrow">Grátis · arquivos removidos em 30 minutos</p>
+              <h1 id="video-title">Conversor de vídeo</h1>
+              <p className="lead">
+                Transforme um vídeo em GIF, MP4, WebM, MP3 ou WAV.
+              </p>
+            </div>
+            <VideoConverter />
           </section>
         )}
 

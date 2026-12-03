@@ -1,22 +1,22 @@
 # Baixador de MP3
 
 O frontend oferece downloads do aplicativo para Windows (EXE) e Android (APK),
-um encurtador de links e um gerador de QR Codes estáticos. O QR é gerado
+um encurtador de links, um gerador de QR Codes estáticos e um conversor de
+arquivos de vídeo para GIF, MP4, WebM, MP3 ou WAV. O QR é gerado
 inteiramente no navegador: conteúdo, logotipo e opções visuais não são enviados
 para o backend.
 Também inclui a aba **Ideias SaaS**, com oito propostas em um menu lateral e
 demonstrações locais para testar cada conceito sem enviar dados à API.
 
-O conversor online não é mais apresentado pelo frontend. O backend FastAPI
-fornece as rotas do encurtador, redirecionamento para links curtos e downloads
-dos instaladores.
+O backend FastAPI fornece as rotas das ferramentas, redirecionamento para links
+curtos e downloads dos instaladores.
 
 ## Executar localmente
 
 ### Backend
 
-Requer Python 3.12+, MongoDB e FFmpeg instalado e disponível no `PATH` (o
-FFmpeg é usado apenas pelas rotas legadas de conversão).
+Requer Python 3.12+, MongoDB e FFmpeg/FFprobe instalados e disponíveis no
+`PATH` para conversões de vídeo.
 
 ```powershell
 cd backend
@@ -37,6 +37,11 @@ do serviço são:
 - `GET /{slug}` (redireciona e incrementa os cliques)
 - `GET /api/installers/windows`
 - `GET /api/installers/android`
+- `POST /api/video-conversions?output_format=gif|mp4|webm|mp3|wav` (envie o
+  arquivo de vídeo como corpo da requisição; limite de 200 MB e 2 horas)
+- `GET /api/downloads/{id}` e `GET /api/downloads/{id}/file`
+
+Arquivos enviados e convertidos são removidos automaticamente após 30 minutos.
 
 Em execução local, os caminhos padrão apontam para os artefatos do projeto
 desktop. No Render, os arquivos ficam em `backend\installers\` e são incluídos

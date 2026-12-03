@@ -1,8 +1,11 @@
+import json
 import logging
+import math
 import os
 import re
 import secrets
 import shutil
+import subprocess
 import tempfile
 import time
 from collections import defaultdict, deque
@@ -33,10 +36,12 @@ MAX_DRIVE_CONFIRMATION_HTML_BYTES = 1024 * 1024
 MAX_URL_LENGTH = 2048
 MAX_DURATION_SECONDS = 2 * 60 * 60
 MAX_FILE_SIZE_BYTES = 200 * 1024 * 1024
+MAX_VIDEO_DURATION_SECONDS = 2 * 60 * 60
 MAX_REQUESTS_PER_IP = 3
 RATE_WINDOW_SECONDS = 15 * 60
 FILE_RETENTION_SECONDS = 30 * 60
 MAX_DOWNLOAD_SECONDS = 30 * 60
+MAX_VIDEO_CONVERSION_SECONDS = MAX_DOWNLOAD_SECONDS
 MAX_PLAYLIST_PROCESSING_SECONDS = 6 * 60 * 60
 MAX_PLAYLIST_ITEMS = 120
 MAX_PLAYLIST_TOTAL_DURATION_SECONDS = 10 * 60 * 60
@@ -175,7 +180,8 @@ class DownloadJob:
     message: str
     created_at: float
     updated_at: float
-    kind: Literal["video", "playlist"] = "video"
+    kind: Literal["video", "playlist", "conversion"] = "video"
+    output_format: str | None = None
     progress: float | None = None
     finished_at: float | None = None
     items: list[PlaylistItem] = field(default_factory=list)
@@ -220,7 +226,8 @@ class JobStore:
         self,
         client: str,
         *,
-        kind: Literal["video", "playlist"] = "video",
+        kind: Literal["video", "playlist", "conversion"] = "video",
+        output_format: str | None = None,
     ) -> DownloadJob:
         now = time.monotonic()
         with self._lock:
@@ -249,6 +256,7 @@ class JobStore:
                 created_at=now,
                 updated_at=now,
                 kind=kind,
+                output_format=output_format,
             )
             self._jobs[job_id] = job
             requests.append(now)
@@ -260,6 +268,26 @@ class JobStore:
             self._remove_expired_locked(time.monotonic())
             job = self._jobs.get(job_id)
             return self._copy(job) if job is not None else None
+
+    def discard(self, job_id: str) -> None:
+        with self._lock:
+            job = self._jobs.get(job_id)
+            if job is None:
+                return
+            try:
+                shutil.rmtree(job.directory)
+            except FileNotFoundError:
+                pass
+            except OSError:
+                logger.warning("Could not remove a rejected video upload")
+                job.status = "failed"
+                job.finished_at = time.monotonic()
+                if self._active_job_id == job_id:
+                    self._active_job_id = None
+                return
+            del self._jobs[job_id]
+            if self._active_job_id == job_id:
+                self._active_job_id = None
 
     def set_playlist_items(self, job_id: str, items: list[PlaylistItem]) -> None:
         with self._lock:
@@ -610,6 +638,139 @@ def run_download(job_id: str, url: str) -> None:
             message="Não foi possível converter. Confira se o vídeo está público e dentro dos limites.",
         )
     schedule_job_expiration()
+
+
+VIDEO_OUTPUT_FORMATS = {
+    "gif": {
+        "media_type": "image/gif",
+        "filename": "convertido.gif",
+        "arguments": [
+            "-map", "0:v:0", "-vf", "fps=12,scale=640:-1:flags=lanczos",
+            "-an", "-loop", "0", "-f", "gif",
+        ],
+    },
+    "mp4": {
+        "media_type": "video/mp4",
+        "filename": "convertido.mp4",
+        "arguments": [
+            "-map", "0:v:0", "-map", "0:a?", "-c:v", "libx264",
+            "-preset", "veryfast", "-crf", "23", "-c:a", "aac",
+            "-b:a", "128k", "-movflags", "+faststart", "-f", "mp4",
+        ],
+    },
+    "webm": {
+        "media_type": "video/webm",
+        "filename": "convertido.webm",
+        "arguments": [
+            "-map", "0:v:0", "-map", "0:a?", "-c:v", "libvpx-vp9",
+            "-deadline", "realtime", "-cpu-used", "5", "-crf", "32",
+            "-b:v", "0", "-c:a", "libopus", "-f", "webm",
+        ],
+    },
+    "mp3": {
+        "media_type": "audio/mpeg",
+        "filename": "convertido.mp3",
+        "arguments": ["-map", "0:a:0", "-vn", "-c:a", "libmp3lame", "-b:a", "192k", "-f", "mp3"],
+    },
+    "wav": {
+        "media_type": "audio/wav",
+        "filename": "convertido.wav",
+        "arguments": ["-map", "0:a:0", "-vn", "-c:a", "pcm_s16le", "-f", "wav"],
+    },
+}
+
+
+def convert_video(job_id: str, output_format: str) -> None:
+    job = store.get(job_id)
+    if job is None:
+        return
+
+    input_path = job.directory / "input-video"
+    output_path = job.directory / f"converted.{output_format}"
+    store.update(job_id, status="processing", message="Validando e convertendo o vídeo.")
+
+    try:
+        ffmpeg = shutil.which("ffmpeg")
+        ffprobe = shutil.which("ffprobe")
+        if ffmpeg is None or ffprobe is None:
+            raise FileNotFoundError("FFmpeg/FFprobe não está instalado.")
+
+        probe = subprocess.run(
+            [
+                ffprobe, "-v", "error", "-show_entries",
+                "format=duration:stream=codec_type", "-of", "json", str(input_path),
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        try:
+            metadata = json.loads(probe.stdout)
+        except json.JSONDecodeError as error:
+            raise ValueError("Não foi possível ler o arquivo de vídeo.") from error
+        streams = metadata.get("streams", [])
+        if not any(stream.get("codec_type") == "video" for stream in streams):
+            raise ValueError("O arquivo não contém uma faixa de vídeo.")
+        if output_format in {"mp3", "wav"} and not any(
+            stream.get("codec_type") == "audio" for stream in streams
+        ):
+            raise ValueError("O arquivo não contém uma faixa de áudio.")
+
+        try:
+            duration = float(metadata.get("format", {}).get("duration", 0))
+        except (TypeError, ValueError) as error:
+            raise ValueError("Não foi possível verificar a duração do vídeo.") from error
+        if not math.isfinite(duration) or duration <= 0 or duration > MAX_VIDEO_DURATION_SECONDS:
+            raise ValueError("A duração do vídeo é inválida ou ultrapassa 2 horas.")
+
+        conversion = VIDEO_OUTPUT_FORMATS[output_format]
+        subprocess.run(
+            [
+                ffmpeg, "-y", "-nostdin", "-v", "error", "-i", str(input_path),
+                *conversion["arguments"], "-fs", str(MAX_FILE_SIZE_BYTES), str(output_path),
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=MAX_VIDEO_CONVERSION_SECONDS,
+        )
+        if not output_path.is_file() or output_path.stat().st_size == 0:
+            raise RuntimeError("O FFmpeg não criou um arquivo de saída.")
+        if output_path.stat().st_size >= MAX_FILE_SIZE_BYTES:
+            raise ValueError("O arquivo convertido ultrapassou o limite de 200 MB.")
+
+        store.update(
+            job_id,
+            status="completed",
+            message=f"Conversão para {output_format.upper()} concluída.",
+            progress=100,
+        )
+    except FileNotFoundError:
+        logger.error("Video conversion unavailable: FFmpeg/FFprobe is missing")
+        store.update(
+            job_id,
+            status="failed",
+            message="Conversão indisponível: FFmpeg não está instalado no servidor.",
+        )
+    except ValueError as error:
+        store.update(job_id, status="failed", message=str(error))
+    except subprocess.TimeoutExpired:
+        logger.warning("Video conversion timed out for format %s", output_format)
+        store.update(
+            job_id,
+            status="failed",
+            message="A conversão excedeu o tempo máximo de 30 minutos.",
+        )
+    except Exception as error:
+        logger.error("Video conversion failed (%s)", type(error).__name__)
+        store.update(
+            job_id,
+            status="failed",
+            message="Não foi possível converter o arquivo. Confira se ele está íntegro e tente novamente.",
+        )
+    finally:
+        schedule_job_expiration()
 
 
 def run_playlist(job_id: str, url: str) -> None:
@@ -1132,6 +1293,50 @@ def create_playlist(
     return {"id": job.id, "status": job.status}
 
 
+@app.post("/api/video-conversions", status_code=202)
+async def create_video_conversion(
+    background_tasks: BackgroundTasks,
+    request: Request,
+    output_format: str,
+) -> dict[str, str]:
+    if output_format not in VIDEO_OUTPUT_FORMATS:
+        raise HTTPException(
+            status_code=422,
+            detail="Formato inválido. Escolha GIF, MP4, WebM, MP3 ou WAV.",
+        )
+
+    content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    if not (content_type.startswith("video/") or content_type == "application/octet-stream"):
+        raise HTTPException(
+            status_code=415,
+            detail="Envie um arquivo de vídeo compatível.",
+        )
+
+    client = request.client.host if request.client is not None else "unknown"
+    job = store.create(client, kind="conversion", output_format=output_format)
+    try:
+        size = 0
+        input_path = job.directory / "input-video"
+        with input_path.open("wb") as uploaded_file:
+            async for chunk in request.stream():
+                size += len(chunk)
+                if size > MAX_FILE_SIZE_BYTES:
+                    raise HTTPException(
+                        status_code=413,
+                        detail="O vídeo ultrapassa o limite de 200 MB.",
+                    )
+                uploaded_file.write(chunk)
+
+        if size == 0:
+            raise HTTPException(status_code=400, detail="Selecione um arquivo de vídeo.")
+
+        background_tasks.add_task(convert_video, job.id, output_format)
+        return {"id": job.id, "status": job.status}
+    except Exception:
+        store.discard(job.id)
+        raise
+
+
 @app.get("/api/downloads/{job_id}")
 def download_status(job_id: str) -> dict[str, Any]:
     job = get_job_or_404(job_id)
@@ -1141,6 +1346,9 @@ def download_status(job_id: str) -> dict[str, Any]:
         "message": job.message,
         "progress": job.progress,
     }
+    if job.kind == "conversion":
+        result["kind"] = "conversion"
+        result["output_format"] = job.output_format
     if job.kind == "playlist":
         result["kind"] = "playlist"
         result["items"] = [
@@ -1164,6 +1372,21 @@ def download_status(job_id: str) -> dict[str, Any]:
 @app.get("/api/downloads/{job_id}/file")
 def download_file(job_id: str) -> FileResponse:
     job = get_job_or_404(job_id)
+    if job.kind == "conversion":
+        if job.output_format not in VIDEO_OUTPUT_FORMATS:
+            raise HTTPException(status_code=404, detail="Conversão não encontrada.")
+        conversion = VIDEO_OUTPUT_FORMATS[job.output_format]
+        output_file = job.directory / f"converted.{job.output_format}"
+        if job.status != "completed":
+            raise HTTPException(status_code=409, detail="A conversão ainda não está pronta.")
+        if not output_file.is_file():
+            raise HTTPException(status_code=410, detail="O arquivo temporário não está mais disponível.")
+        return FileResponse(
+            output_file,
+            media_type=conversion["media_type"],
+            filename=conversion["filename"],
+            headers={"Cache-Control": "no-store"},
+        )
     if job.kind != "video":
         raise HTTPException(status_code=404, detail="Download não encontrado.")
     if job.status != "completed":

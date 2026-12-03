@@ -1,3 +1,4 @@
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -160,6 +161,90 @@ class DownloadApiTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 422)
         run_playlist.assert_not_called()
+
+
+class VideoConversionApiTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.original_store = backend.store
+        backend.store = backend.JobStore(Path(self.temp_dir.name))
+        self.client = TestClient(backend.app)
+
+    def tearDown(self) -> None:
+        backend.store = self.original_store
+        self.temp_dir.cleanup()
+
+    @patch("app.convert_video")
+    def test_creates_conversion_job_for_uploaded_video(self, convert_video) -> None:
+        response = self.client.post(
+            "/api/video-conversions",
+            params={"output_format": "gif"},
+            content=b"video-data",
+            headers={"Content-Type": "video/mp4"},
+        )
+
+        self.assertEqual(response.status_code, 202)
+        job_id = response.json()["id"]
+        job = backend.store.get(job_id)
+        self.assertEqual(job.kind, "conversion")
+        self.assertEqual(job.output_format, "gif")
+        self.assertEqual((job.directory / "input-video").read_bytes(), b"video-data")
+        convert_video.assert_called_once_with(job_id, "gif")
+
+    @patch("app.convert_video")
+    def test_rejects_unsupported_format_and_content_type(self, convert_video) -> None:
+        unsupported_format = self.client.post(
+            "/api/video-conversions",
+            params={"output_format": "exe"},
+            content=b"video-data",
+            headers={"Content-Type": "video/mp4"},
+        )
+        unsupported_content = self.client.post(
+            "/api/video-conversions",
+            params={"output_format": "gif"},
+            content=b"not-video",
+            headers={"Content-Type": "text/plain"},
+        )
+
+        self.assertEqual(unsupported_format.status_code, 422)
+        self.assertEqual(unsupported_content.status_code, 415)
+        convert_video.assert_not_called()
+
+    def test_conversion_worker_creates_selected_output(self) -> None:
+        job = backend.store.create("test-client", kind="conversion", output_format="gif")
+        (job.directory / "input-video").write_bytes(b"video-data")
+
+        def fake_run(command, **_kwargs):
+            if command[0] == "ffprobe.exe":
+                return subprocess.CompletedProcess(
+                    command,
+                    0,
+                    stdout='{"format":{"duration":"12"},"streams":[{"codec_type":"video"}]}',
+                )
+            Path(command[-1]).write_bytes(b"GIF89a")
+            return subprocess.CompletedProcess(command, 0)
+
+        with (
+            patch("app.shutil.which", side_effect=lambda name: f"{name}.exe"),
+            patch("app.subprocess.run", side_effect=fake_run),
+            patch("app.schedule_job_expiration"),
+        ):
+            backend.convert_video(job.id, "gif")
+
+        self.assertEqual(backend.store.get(job.id).status, "completed")
+        self.assertEqual((job.directory / "converted.gif").read_bytes(), b"GIF89a")
+
+    def test_completed_conversion_can_be_downloaded(self) -> None:
+        job = backend.store.create("test-client", kind="conversion", output_format="gif")
+        output = job.directory / "converted.gif"
+        output.write_bytes(b"GIF89a")
+        backend.store.update(job.id, status="completed", message="Pronto.")
+
+        response = self.client.get(f"/api/downloads/{job.id}/file")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["content-type"], "image/gif")
+        self.assertEqual(response.content, b"GIF89a")
 
 
 class ShortLinkApiTests(unittest.TestCase):

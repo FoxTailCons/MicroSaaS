@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getLinkStats, shortenUrl } from "../src/services/api.js";
+import {
+  createVideoConversion,
+  getLinkStats,
+  getVideoConversionStatus,
+  shortenUrl,
+} from "../src/services/api.js";
 
 const originalFetch = globalThis.fetch;
 
@@ -61,6 +66,36 @@ test("stats path encodes the slug and surfaces conflict and rate-limit errors", 
       /já está em uso/,
     );
     await assert.rejects(getLinkStats("limited"), /Limite de solicitações excedido/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("video conversion uploads the selected file and retrieves job status", async () => {
+  const file = new Blob(["video-data"], { type: "video/mp4" });
+  const requests = [];
+  globalThis.fetch = async (url, options) => {
+    requests.push({ url, options });
+    return new Response(JSON.stringify({ id: "job-id", status: "queued" }), {
+      status: 202,
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+
+  try {
+    await createVideoConversion(file, "gif");
+    await getVideoConversionStatus("job/id");
+    assert.equal(
+      requests[0].url,
+      "http://localhost:8000/api/video-conversions?output_format=gif",
+    );
+    assert.equal(requests[0].options.method, "POST");
+    assert.equal(requests[0].options.headers["Content-Type"], "video/mp4");
+    assert.equal(requests[0].options.body, file);
+    assert.equal(
+      requests[1].url,
+      "http://localhost:8000/api/downloads/job%2Fid",
+    );
   } finally {
     globalThis.fetch = originalFetch;
   }
