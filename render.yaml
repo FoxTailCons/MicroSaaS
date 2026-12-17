@@ -21,6 +21,10 @@ services:
         value: /app/installers/BaixadorMP3-Setup.exe
       - key: ANDROID_INSTALLER_PATH
         value: /app/installers/BaixadorMP3.apk
+      - key: WINDOWS_INSTALLER_URL
+        value: https://media.githubusercontent.com/media/FoxTailCons/MicroSaaS/main/backend/installers/BaixadorMP3-Setup.exe
+      - key: ANDROID_INSTALLER_URL
+        value: https://media.githubusercontent.com/media/FoxTailCons/MicroSaaS/main/backend/installers/BaixadorMP3.apk
   - type: web
     name: baixador-mp3-frontend
     runtime: static
@@ -37,3 +41,7 @@ services:
           type: web
           name: baixador-mp3-api
           envVarKey: RENDER_EXTERNAL_URL
+      - key: VITE_WINDOWS_DOWNLOAD_URL
+        value: https://media.githubusercontent.com/media/FoxTailCons/MicroSaaS/main/backend/installers/BaixadorMP3-Setup.exe
+      - key: VITE_ANDROID_DOWNLOAD_URL
+        value: https://media.githubusercontent.com/media/FoxTailCons/MicroSaaS/main/backend/installers/BaixadorMP3.apk

@@ -89,6 +89,15 @@ ANDROID_INSTALLER_PATH = Path(
     )
 )
 
+# Instaladores grandes (89-104 MB) sao servidos direto do GitHub (Git LFS):
+# o servico free do Render dorme e tem banda limitada para esse tamanho.
+DEFAULT_WINDOWS_INSTALLER_URL = (
+    "https://media.githubusercontent.com/media/FoxTailCons/MicroSaaS/main/backend/installers/BaixadorMP3-Setup.exe"
+)
+DEFAULT_ANDROID_INSTALLER_URL = (
+    "https://media.githubusercontent.com/media/FoxTailCons/MicroSaaS/main/backend/installers/BaixadorMP3.apk"
+)
+
 YOUTUBE_HOSTS = {
     "youtube.com",
     "www.youtube.com",
@@ -1202,16 +1211,16 @@ def installer_response(
     filename: str,
     media_type: str,
     redirect_url_env: str,
+    default_redirect_url: str = "",
 ) -> Response:
-    if installer_path.is_file():
-        return FileResponse(
-            installer_path,
-            media_type=media_type,
-            filename=filename,
-            headers={"Cache-Control": "public, max-age=3600"},
-        )
-
-    redirect_url = os.environ.get(redirect_url_env, "").strip()
+    # URL de redirecionamento tem prioridade sobre o arquivo local: em
+    # producao os instaladores sao baixados direto do GitHub. Definir a
+    # variavel de ambiente vazia desativa o redirecionamento e volta a
+    # servir o arquivo local (uso em desenvolvimento).
+    if redirect_url_env in os.environ:
+        redirect_url = os.environ[redirect_url_env].strip()
+    else:
+        redirect_url = default_redirect_url
     if redirect_url:
         try:
             parsed_url = urlsplit(redirect_url)
@@ -1228,6 +1237,14 @@ def installer_response(
             return _stream_drive_installer(redirect_url, filename, media_type)
         return RedirectResponse(redirect_url, status_code=307)
 
+    if installer_path.is_file():
+        return FileResponse(
+            installer_path,
+            media_type=media_type,
+            filename=filename,
+            headers={"Cache-Control": "public, max-age=3600"},
+        )
+
     logger.error("Configured installer file is unavailable: %s", installer_path)
     raise HTTPException(
         status_code=404,
@@ -1242,6 +1259,7 @@ def windows_installer() -> Response:
         "BaixadorMP3-Setup.exe",
         "application/vnd.microsoft.portable-executable",
         "WINDOWS_INSTALLER_URL",
+        DEFAULT_WINDOWS_INSTALLER_URL,
     )
 
 
@@ -1252,6 +1270,7 @@ def android_installer() -> Response:
         "BaixadorMP3.apk",
         "application/vnd.android.package-archive",
         "ANDROID_INSTALLER_URL",
+        DEFAULT_ANDROID_INSTALLER_URL,
     )
 
 

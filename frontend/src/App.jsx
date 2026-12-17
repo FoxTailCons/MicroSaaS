@@ -9,10 +9,10 @@ import { API_URL } from "./services/api.js";
 
 const windowsDownloadUrl =
   import.meta.env.VITE_WINDOWS_DOWNLOAD_URL ||
-  `${API_URL}/api/installers/windows`;
+  "https://media.githubusercontent.com/media/FoxTailCons/MicroSaaS/main/backend/installers/BaixadorMP3-Setup.exe";
 const androidDownloadUrl =
   import.meta.env.VITE_ANDROID_DOWNLOAD_URL ||
-  `${API_URL}/api/installers/android`;
+  "https://media.githubusercontent.com/media/FoxTailCons/MicroSaaS/main/backend/installers/BaixadorMP3.apk";
 const DOWNLOADS = [
   {
     id: "windows",

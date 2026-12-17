@@ -376,8 +376,9 @@ class InstallerApiTests(unittest.TestCase):
             patch.dict(
                 "os.environ",
                 {
-                    "WINDOWS_INSTALLER_URL": "https://downloads.example/installer.exe",
-                    "ANDROID_INSTALLER_URL": "https://downloads.example/installer.apk",
+                    # Redirecionamento desativado: serve o arquivo local.
+                    "WINDOWS_INSTALLER_URL": "",
+                    "ANDROID_INSTALLER_URL": "",
                 },
             ),
         ):
